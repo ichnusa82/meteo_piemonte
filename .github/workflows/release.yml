@@ -12,7 +12,7 @@ jobs:
     name: Allega lo zip dell'integrazione
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Crea meteo_piemonte.zip
         run: |
           cd custom_components/meteo_piemonte
