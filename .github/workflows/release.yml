@@ -1,0 +1,23 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    name: Allega lo zip dell'integrazione
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crea meteo_piemonte.zip
+        run: |
+          cd custom_components/meteo_piemonte
+          zip -r ../../meteo_piemonte.zip . -x '__pycache__/*'
+      - name: Carica lo zip nella release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" meteo_piemonte.zip --clobber
