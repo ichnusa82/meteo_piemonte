@@ -161,11 +161,21 @@ Due blueprint pronti, da importare con un clic:
 
 ## Fonti dati
 
-- Arpa Piemonte: stazioni e bollettino di allerta ([note legali](https://www.arpa.piemonte.it/note-legali))
+- Fonte: Arpa Piemonte - [www.arpa.piemonte.it](https://www.arpa.piemonte.it): stazioni e bollettino di allerta (CC BY 4.0, [note legali](https://www.arpa.piemonte.it/note-legali))
 - [Open-Meteo](https://open-meteo.com) (CC BY 4.0, uso non commerciale gratuito) con il modello ICON-2I di ItaliaMeteo-ARPAE
 - CAMS European Air Quality Forecast (Copernicus)
 - Radar-DPC, Dipartimento della Protezione Civile ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it))
 - Mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors tramite Home Assistant, oppure Esri Dark Gray Canvas
+
+## Note legali
+
+Questa integrazione **non è ufficiale**: non è realizzata, approvata o sostenuta da Arpa Piemonte, ItaliaMeteo-ARPAE, Open-Meteo, Copernicus o dal Dipartimento della Protezione Civile.
+
+Fonte: Arpa Piemonte - [www.arpa.piemonte.it](https://www.arpa.piemonte.it) (licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it)). I dati delle stazioni sono mostrati come pubblicati da ARPA. L'integrazione li **elabora**: li unisce alle previsioni del modello, ne ricava le condizioni attuali e i testi descrittivi, e indica il livello di allerta più alto della zona. Queste elaborazioni sono dell'autore, non di ARPA.
+
+Le informazioni di allerta sono una sintesi a scopo informativo. **Fa fede solo il bollettino ufficiale** di Arpa Piemonte, raggiungibile dal link presente nella card e negli attributi del sensore, e per le decisioni contano le indicazioni della Protezione Civile e del proprio Comune.
+
+I dati sono forniti "così come sono", senza garanzia di completezza, esattezza o continuità del servizio.
 
 ## Licenza
 
