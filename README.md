@@ -3,15 +3,36 @@
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![GitHub release](https://img.shields.io/github/v/release/ichnusa82/meteo_piemonte)](https://github.com/ichnusa82/meteo_piemonte/releases)
 [![Validate](https://github.com/ichnusa82/meteo_piemonte/actions/workflows/validate.yml/badge.svg)](https://github.com/ichnusa82/meteo_piemonte/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 <img src="custom_components/meteo_piemonte/brand/icon.png" width="96" align="right" alt="Meteo Piemonte">
 
-Integrazione custom per Home Assistant che unisce:
+**Il meteo del Piemonte in Home Assistant, con i dati ufficiali.**
+Misure reali delle stazioni **Arpa Piemonte**, previsioni del modello italiano **ICON-2I**, **allerte meteo ARPA**, **pioggia in arrivo**, **qualità dell'aria** e **radar della Protezione Civile**, tutto in un'unica integrazione con la sua card.
 
-- **Misure reali delle stazioni Arpa Piemonte** (API realtime ufficiale `utility.arpa.piemonte.it/api_realtime`): temperatura, umidità, pioggia cumulata 1/3/6/12/24 h, vento e raffica, neve, livello idrometrico.
-- **Previsioni Open-Meteo** con il modello italiano **ICON-2I di ItaliaMeteo-ARPAE** (griglia 2 km, 3 giorni). I giorni dal 4° al 7° vengono completati con `best_match`.
+Funziona in tutti i comuni del Piemonte. Non serve nessuna chiave API.
 
-Non serve nessuna chiave API.
+## Anteprima
+
+<p align="center">
+  <img src="assets/card.png" width="380" alt="Card Meteo Piemonte - tema chiaro, pioggia e allerta gialla">
+  &nbsp;
+  <img src="assets/card-scura.png" width="380" alt="Card Meteo Piemonte - tema scuro, cielo sereno">
+</p>
+
+## Cosa fa
+
+| | |
+|---|---|
+| 🌡️ **Stazioni ARPA** | temperatura, umidità, pioggia caduta, vento, neve e livello dei torrenti misurati dalla stazione più vicina |
+| 📅 **Previsioni** | oggi, prossime ore e 7 giorni con ICON-2I di ItaliaMeteo-ARPAE (griglia 2 km) |
+| 📝 **Previsione per domani** | un testo in italiano che descrive la giornata di domani, utile anche per le notifiche |
+| ⚠️ **Allerte meteo** | il bollettino ufficiale di allerta di Arpa Piemonte per la tua zona, con i fenomeni previsti |
+| 🌧️ **Pioggia in arrivo** | avviso e minuti mancanti alla pioggia, con la previsione a 15 minuti |
+| 🍃 **Qualità dell'aria** | indice europeo, PM10, PM2.5 e ozono (CAMS Copernicus) |
+| 📡 **Radar** | radar nazionale della Protezione Civile animato, centrato sulla tua località |
+| 🃏 **Card inclusa** | card pronta con editor visuale, sezioni da riordinare e chiudere a tendina, tema chiaro e scuro |
+| 🔔 **Blueprint** | notifiche pronte per allerta meteo e pioggia in arrivo |
 
 ## Installazione
 
@@ -28,92 +49,23 @@ Non serve nessuna chiave API.
 1. Scarica `meteo_piemonte.zip` dall'[ultima release](https://github.com/ichnusa82/meteo_piemonte/releases/latest) e scompattalo in `/config/custom_components/meteo_piemonte/`.
 2. Riavvia Home Assistant.
 
-### Configurazione
+## Configurazione
+
+[![Aggiungi l'integrazione](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=meteo_piemonte)
 
 1. *Impostazioni → Dispositivi e servizi → Aggiungi integrazione → Meteo Piemonte*.
-2. Scegli la località in uno di questi due modi:
-   - **Cerca il comune per nome**: comuni e frazioni di tutto il Piemonte (es. "Castagnole" → Castagnole delle Lanze, Castagnole Piemonte, Castagnole Monferrato…);
-   - **Scegli un punto sulla mappa**: di default è la posizione di casa.
-3. Scegli la stazione ARPA principale e quella per il vento. Sono ordinate per distanza e mostrano la quota e il dislivello rispetto al comune, utile in montagna.
+2. Scegli la località:
+   - **cerca il comune per nome**: comuni e frazioni di tutto il Piemonte;
+   - oppure **scegli un punto sulla mappa** (di default la posizione di casa).
+3. Scegli la stazione ARPA principale e quella per il vento. Sono ordinate per distanza, con quota e dislivello rispetto al comune.
 
-Funziona in **tutto il Piemonte**: le stazioni ARPA coprono la regione con una stazione entro pochi km quasi ovunque. Le località a più di 25 km dalla stazione più vicina, cioè fuori regione, vengono rifiutate.
-Puoi aggiungere l'integrazione **più volte**, una per ogni località (casa, seconda casa, montagna…). Ogni località ha il suo dispositivo e le sue entità.
+Puoi aggiungere l'integrazione **più volte**, una per ogni località (casa, seconda casa, montagna…). Con la ricerca per nome le previsioni usano anche la **quota reale del comune**, per temperature più precise in valle e in montagna.
 
-Con la ricerca per nome le previsioni usano anche la **quota reale del comune**, per temperature più precise nelle valli e in montagna.
+Stazione, modello, zona di allerta e intervalli si cambiano da **Configura** sull'integrazione.
 
-Stazione, modello e intervalli si cambiano da **Configura** sull'integrazione.
+## La card
 
-## Entità create
-
-| Entità | Fonte |
-|---|---|
-| `weather.<nome>`: condizioni attuali e previsioni giornaliere (7 gg) e orarie | Open-Meteo, con misure ARPA se recenti |
-| Temperatura, umidità, pioggia 1h/24h stazione (3h/6h/12h disattivati di default) | ARPA, stazione principale |
-| Livello idrometrico / altezza neve, se la stazione li misura | ARPA, stazione principale |
-| Vento, raffica, direzione (attributo `cardinale`) | ARPA, stazione vento |
-| Ultimo dato ARPA (diagnostica) | ARPA |
-| Temp. max/min, pioggia prevista e probabilità pioggia di oggi e domani | Open-Meteo |
-
-Ogni sensore ARPA ha gli attributi `stazione`, `codice_stazione`, `quota_m`, `distanza_km` e `ora_misura`.
-
-## Allerte meteo ARPA Piemonte
-
-Dal **bollettino di allerta meteoidrologica** ufficiale (Centro Funzionale di Arpa Piemonte, formato CAP-XML, emesso ogni giorno entro le 13 e aggiornato in caso di allerta arancione o rossa):
-
-| Entità | Contenuto |
-|---|---|
-| `Allerta meteo` | livello complessivo per la tua zona: `verde`, `gialla`, `arancione`, `rossa`. Negli attributi ci sono i fenomeni (idrogeologico, idraulico, temporali, neve, valanghe) per oggi e domani, gli effetti attesi e il link |
-| `Allerta oggi` / `Allerta domani` | il livello più alto del giorno |
-| `Pericolo in corso` | pericolo osservato sul comune, quando pluviometri o idrometri ARPA superano le soglie |
-
-La **zona di allerta** (Piem-A … Piem-M) viene trovata in automatico dal comune della stazione principale. Si può anche scegliere a mano in *Configura*.
-
-## Previsione per domani (testo)
-
-Il sensore `Previsione domani` descrive in italiano la giornata di domani per la tua località. Il testo è composto dai dati orari del modello (ICON-2I):
-
-- cielo nella notte, al mattino, nel pomeriggio e in serata (le fasce uguali vengono unite);
-- pioggia o neve: quando, quanta e con che intensità, ed eventuali temporali;
-- temperature minima e massima, con la variazione rispetto a oggi; gelate;
-- vento e raffiche; l'eventuale allerta ARPA di domani.
-
-Lo stato è una sintesi breve (es. *"Cielo coperto, pioggia nel pomeriggio, 2/9 °C"*). Il testo completo è nell'attributo `testo`, insieme a `minima`, `massima`, `pioggia_mm` e al dettaglio per `fasce`. Va bene anche per una notifica serale:
-
-```yaml
-message: "Domani: {{ state_attr('sensor.santena_previsione_domani', 'testo') }}"
-```
-
-## Pioggia in arrivo
-
-Dalla previsione a 15 minuti di Open-Meteo (modelli ICON-D2 e AROME):
-
-- `Pioggia in arrivo` (sensore binario): acceso se pioggia o neve sono previste entro 60 minuti;
-- `Minuti alla pioggia` e `Pioggia prevista prossima ora` (mm).
-
-## Qualità dell'aria
-
-Dalla previsione europea **CAMS (Copernicus)** via Open-Meteo, griglia di circa 11 km:
-
-- `Indice qualità dell'aria` (indice europeo) e `Qualità dell'aria` (buona, discreta, moderata, scadente, molto scadente, pessima), con il massimo previsto oggi e domani;
-- `PM10`, `PM2.5`, `Ozono` e `Biossido di azoto` (quest'ultimo disattivato di default).
-
-## Notifiche (blueprint)
-
-Nella cartella `blueprints/automation/meteo_piemonte/` ci sono due blueprint da importare in HA:
-
-- **allerta_meteo.yaml**: esegue le tue azioni (Telegram, notifica app…) quando cambia l'allerta, da un livello minimo che scegli tu;
-- **pioggia_in_arrivo.yaml**: avvisa quando arriva la pioggia, con un intervallo minimo tra due avvisi.
-
-Importali con un clic:
-
-- Allerta meteo: [![Importa blueprint allerta](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fichnusa82%2Fmeteo_piemonte%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmeteo_piemonte%2Fallerta_meteo.yaml)
-- Pioggia in arrivo: [![Importa blueprint pioggia](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fichnusa82%2Fmeteo_piemonte%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmeteo_piemonte%2Fpioggia_in_arrivo.yaml)
-
-Oppure copia la cartella in `/config/blueprints/automation/` e vai in *Impostazioni → Automazioni → Blueprint*.
-
-## Card inclusa
-
-L'integrazione registra in automatico la card `custom:meteo-piemonte-card`: non serve aggiungere risorse in Lovelace. Dopo il riavvio la trovi in *Aggiungi card → Meteo Piemonte*, con editor visuale.
+La card `custom:meteo-piemonte-card` si registra da sola: non serve aggiungere risorse. Dopo il riavvio la trovi in *Aggiungi card → Meteo Piemonte*, con editor visuale.
 
 ```yaml
 type: custom:meteo-piemonte-card
@@ -126,7 +78,7 @@ sections:              # ordine delle sezioni; togli una voce per nasconderla
   - tomorrow           # previsione per domani (testo)
   - hourly             # prossime ore
   - daily              # prossimi giorni
-  - radar
+  - radar              # radar precipitazioni
   - air                # qualità dell'aria
   - station            # misure stazione ARPA
 collapsed:             # sezioni chiuse a tendina all'apertura (opzionale)
@@ -135,69 +87,86 @@ hours: 24
 animated: true         # icone animate
 ```
 
-**Ordine delle sezioni**: nell'editor visuale trascini le sezioni nella lista "Sezioni e ordine". Se ne togli una, non viene mostrata.
-
-**Tendine**: tocca il titolo di una sezione (tutte tranne il meteo attuale) per chiuderla o riaprirla. La card si ricorda la scelta in quel browser. Con `collapsed` scegli quali sezioni partono chiuse. Se il radar è chiuso, l'animazione si ferma e non scarica immagini.
-
-Le vecchie opzioni `show_hourly`, `show_daily`, `show_radar` e `show_station` funzionano ancora.
+- **Ordine**: nell'editor visuale trascini le sezioni nella lista "Sezioni e ordine"; se ne togli una non viene mostrata.
+- **Tendine**: tocca il titolo di una sezione per chiuderla o riaprirla. La card ricorda la scelta in quel browser.
+- Toccando un riquadro della stazione si apre il dettaglio del sensore.
 
 ### Radar
 
-La card include il **radar meteo nazionale della Protezione Civile** (Radar-DPC), centrato sulla località e animato (ultima ora, un fotogramma ogni 5 minuti, aggiornato da solo). Ci sono play/pausa, la barra del tempo e il collegamento alla web app ufficiale.
+Radar meteo nazionale della **Protezione Civile** (Radar-DPC), animato sull'ultima ora, con play/pausa e collegamento alla web app ufficiale.
 
 ```yaml
-radar_product: SRI     # SRI = intensità pioggia al suolo (mm/h) · VMI = riflettività massima
+radar_product: SRI     # SRI = intensità pioggia al suolo · VMI = riflettività massima
 radar_zoom: 8          # 7–10
 radar_frames: 12       # fotogrammi da 5 minuti (12 = ultima ora)
 radar_height: 240      # px
-radar_map: auto        # auto = mappa di Home Assistant (OSM, nomi in italiano), se manca Esri · esri
+radar_map: auto        # auto = mappa di Home Assistant · esri
 ```
 
-Con **Home Assistant 2026.9 o più recente** la mappa sotto il radar è la stessa di HA: OpenStreetMap passata attraverso il proxy integrato `map_tiles`, con nomi localizzati, scurita come la mappa di HA. Con versioni più vecchie, o con `radar_map: esri`, viene usata la mappa Esri grigio scuro.
+Con Home Assistant 2026.9 o più recente la mappa sotto il radar è quella di HA; altrimenti viene usata la mappa Esri grigio scuro. I dati radar arrivano con circa 10–15 minuti di ritardo.
 
-I dati radar arrivano con circa 10–15 minuti di ritardo e sono pubblicati fino allo zoom 7: agli zoom maggiori l'immagine viene ingrandita.
-Fonti: Radar-DPC – Dipartimento della Protezione Civile ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it)); mappa © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors tramite Home Assistant, oppure Esri Dark Gray Canvas (© Esri, HERE, Garmin).
+## Entità create
 
-La card trova da sola i sensori ARPA dello stesso dispositivo. Toccando un riquadro si apre il dettaglio del sensore.
-Se cambia versione e la card non si aggiorna, svuota la cache del browser o dell'app.
+| Entità | Fonte |
+|---|---|
+| `weather.<nome>`: condizioni attuali, previsioni orarie e giornaliere (7 gg) | Open-Meteo, con misure ARPA se recenti |
+| Temperatura, umidità, pioggia 1 h / 24 h (3/6/12 h disattivati di default) | ARPA, stazione principale |
+| Livello idrometrico, altezza neve (se la stazione li misura) | ARPA, stazione principale |
+| Vento, raffica, direzione | ARPA, stazione vento |
+| Temperatura max/min, pioggia e probabilità di pioggia di oggi e domani | Open-Meteo |
+| Previsione domani (testo) | Open-Meteo ICON-2I |
+| Allerta meteo, Allerta oggi, Allerta domani, Pericolo in corso | Bollettino di allerta Arpa Piemonte |
+| Pioggia in arrivo (binario), Minuti alla pioggia, Pioggia prevista prossima ora | Open-Meteo 15 minuti (ICON-D2, AROME) |
+| Indice e categoria qualità dell'aria, PM10, PM2.5, Ozono, NO₂ (disattivato) | CAMS Copernicus |
 
-## Icona
+Ogni sensore ARPA ha gli attributi `stazione`, `codice_stazione`, `quota_m`, `distanza_km` e `ora_misura`.
 
-L'icona e il logo sono in `custom_components/meteo_piemonte/brand/` e compaiono da **Home Assistant 2026.3** in poi.
+### Allerte meteo
 
-## Nota sul ritardo dei dati ARPA
+Arrivano dal **bollettino di allerta meteoidrologica** ufficiale (Centro Funzionale di Arpa Piemonte), emesso ogni giorno entro le 13. Il livello è `verde`, `gialla`, `arancione` o `rossa`; negli attributi ci sono i fenomeni di oggi e domani (idrogeologico, idraulico, temporali, neve, valanghe), gli effetti attesi e il link al bollettino.
 
-Le stazioni ARPA pubblicano dati **orari, con circa 3–4 ore di ritardo**. Per questo:
+La **zona di allerta** (Piem-A … Piem-M) viene trovata in automatico; si può cambiare a mano in *Configura*.
 
-- le condizioni attuali dell'entità `weather` arrivano da Open-Meteo, che si aggiorna ogni 15 minuti;
-- i valori ARPA sostituiscono quelli del modello **solo se la misura ha meno di 90 minuti**;
-- i sensori ARPA mostrano sempre l'ultima misura disponibile e la sua ora in `ora_misura`.
+### Previsione per domani
 
-Per pioggia caduta, livello del torrente e storico, i sensori ARPA sono il dato più affidabile. Per le automazioni "adesso" (ad esempio la temperatura esterna attuale) conviene usare `weather`.
+Il sensore `Previsione domani` descrive la giornata: cielo nelle varie fasce, pioggia o neve (quando e quanta), temporali, temperature e variazione rispetto a oggi, gelate, vento e l'eventuale allerta. Lo stato è una sintesi breve; il testo completo è nell'attributo `testo`.
 
-## Tipi di stazione ARPA
-
-Il codice tra parentesi quadre nel menu indica i sensori presenti:
-`T` termometro · `H` igrometro · `P` pluviometro · `V` anemometro · `N` nivometro · `I` idrometro.
-
-## Esempio: previsioni in un template
+Esempio per una notifica serale (sostituisci il nome con quello del tuo sensore):
 
 ```yaml
-action: weather.get_forecasts
-target:
-  entity_id: weather.meteo_piemonte
-data:
-  type: daily
-response_variable: previsioni
+message: "Domani: {{ state_attr('sensor.NOME_previsione_domani', 'testo') }}"
 ```
 
-Fonti dati: Arpa Piemonte – stazioni e bollettino di allerta ([note legali](https://www.arpa.piemonte.it/note-legali)), [Open-Meteo](https://open-meteo.com) (CC BY 4.0, uso non commerciale gratuito), ItaliaMeteo-ARPAE (ICON-2I), CAMS European Air Quality Forecast (Copernicus), Radar-DPC (CC BY-SA 4.0).
+## Notifiche (blueprint)
+
+Due blueprint pronti, da importare con un clic:
+
+- **Allerta meteo**: esegue le tue azioni (Telegram, notifica app…) quando cambia l'allerta, da un livello minimo che scegli tu.
+  [![Importa blueprint allerta](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fichnusa82%2Fmeteo_piemonte%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmeteo_piemonte%2Fallerta_meteo.yaml)
+- **Pioggia in arrivo**: avvisa quando sta per piovere, con un intervallo minimo tra due avvisi.
+  [![Importa blueprint pioggia](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fichnusa82%2Fmeteo_piemonte%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmeteo_piemonte%2Fpioggia_in_arrivo.yaml)
+
+## Da sapere
+
+**Ritardo dei dati ARPA.** Le stazioni pubblicano dati orari con circa 3–4 ore di ritardo. Per questo le condizioni attuali dell'entità `weather` vengono da Open-Meteo (aggiornato ogni 15 minuti) e i valori ARPA le sostituiscono solo se la misura ha meno di 90 minuti. Per pioggia caduta, livello dei torrenti e storico i sensori ARPA restano il dato più affidabile.
+
+**Tipi di stazione.** Il codice tra parentesi quadre nel menu indica i sensori presenti: `T` termometro · `H` igrometro · `P` pluviometro · `V` anemometro · `N` nivometro · `I` idrometro.
+
+**Card non aggiornata** dopo un aggiornamento? Svuota la cache del browser o dell'app.
 
 ## Requisiti
 
-- Home Assistant **2025.1** o successivo. Mappa di base del radar da HA: **2026.9+**. Icona nell'elenco integrazioni: **2026.3+**.
-- Accesso a internet da Home Assistant: le fonti sono servizi pubblici, nessuna chiave API.
+- Home Assistant **2025.1** o successivo (icona nell'elenco integrazioni da 2026.3, mappa di base del radar da 2026.9).
+- Accesso a internet da Home Assistant: le fonti sono servizi pubblici gratuiti.
+
+## Fonti dati
+
+- Arpa Piemonte: stazioni e bollettino di allerta ([note legali](https://www.arpa.piemonte.it/note-legali))
+- [Open-Meteo](https://open-meteo.com) (CC BY 4.0, uso non commerciale gratuito) con il modello ICON-2I di ItaliaMeteo-ARPAE
+- CAMS European Air Quality Forecast (Copernicus)
+- Radar-DPC, Dipartimento della Protezione Civile ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it))
+- Mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors tramite Home Assistant, oppure Esri Dark Gray Canvas
 
 ## Licenza
 
-Codice rilasciato con licenza [MIT](LICENSE). I dati restano dei rispettivi fornitori, con le loro licenze (vedi *Fonti dati*).
+Codice rilasciato con licenza [MIT](LICENSE). I dati restano dei rispettivi fornitori, con le loro licenze.
