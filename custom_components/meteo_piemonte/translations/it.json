@@ -1,0 +1,234 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Meteo Piemonte – località",
+        "description": "Come vuoi scegliere la località? Puoi aggiungere l'integrazione più volte, una per ogni località del Piemonte.",
+        "menu_options": {
+          "search": "Cerca il comune per nome",
+          "map": "Scegli un punto sulla mappa"
+        }
+      },
+      "search": {
+        "title": "Cerca il comune",
+        "description": "Scrivi il nome del comune o della frazione piemontese (es. Alba, Castagnole, Bardonecchia).",
+        "data": {
+          "query": "Comune o frazione"
+        }
+      },
+      "pick": {
+        "title": "Scegli la località",
+        "description": "Sono stati trovati più risultati in Piemonte.",
+        "data": {
+          "place": "Località"
+        }
+      },
+      "map": {
+        "title": "Scegli sulla mappa",
+        "description": "Sposta il segnaposto sulla località. Di default è la posizione di casa.",
+        "data": {
+          "location": "Posizione"
+        }
+      },
+      "stations": {
+        "title": "Stazioni e previsioni",
+        "description": "Stazione più vicina: {nearest} ({distance} km). Stazione principale: temperatura, umidità, pioggia (e livello idrometrico/neve se presenti). Stazione vento: solo stazioni con anemometro. Nota: i dati ARPA arrivano con 3-4 ore di ritardo, quindi le condizioni attuali dell'entità meteo arrivano da Open-Meteo.",
+        "data": {
+          "name": "Nome",
+          "station": "Stazione ARPA principale",
+          "wind_station": "Stazione ARPA per il vento",
+          "model": "Modello di previsione",
+          "fill_best_match": "Completa i giorni mancanti con best_match (ICON-2I copre solo 3 giorni)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile contattare il servizio (ARPA Piemonte o Open-Meteo). Riprova tra poco.",
+      "no_stations": "Nessuna stazione ARPA trovata.",
+      "too_short": "Scrivi almeno 2 lettere.",
+      "not_found": "Nessuna località trovata in Piemonte con questo nome.",
+      "too_far": "La località è troppo lontana dalle stazioni ARPA Piemonte (oltre 25 km): scegli un punto in Piemonte."
+    },
+    "abort": {
+      "already_configured": "Questa località è già configurata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni Meteo Piemonte",
+        "description": "Stazione principale: temperatura, umidità, pioggia (e livello idrometrico/neve se presenti). Stazione vento: solo stazioni con anemometro. Nota: i dati ARPA arrivano con 3-4 ore di ritardo, quindi le condizioni attuali dell'entità meteo arrivano da Open-Meteo.",
+        "data": {
+          "station": "Stazione ARPA principale",
+          "wind_station": "Stazione ARPA per il vento",
+          "model": "Modello di previsione",
+          "fill_best_match": "Completa i giorni mancanti con best_match (ICON-2I copre solo 3 giorni)",
+          "arpa_interval": "Aggiornamento dati ARPA",
+          "forecast_interval": "Aggiornamento previsioni",
+          "alert_zone": "Zona di allerta ARPA"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Impossibile contattare il servizio (ARPA Piemonte o Open-Meteo). Riprova tra poco."
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "italia_meteo_arpae_icon_2i": "ICON-2I ItaliaMeteo-ARPAE (2 km, 3 giorni) – consigliato",
+        "best_match": "Open-Meteo best match (7 giorni)",
+        "icon_seamless": "DWD ICON (7 giorni)",
+        "meteofrance_seamless": "Météo-France AROME/ARPEGE (4 giorni)",
+        "ecmwf_ifs025": "ECMWF IFS (7 giorni)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperatura stazione"
+      },
+      "humidity": {
+        "name": "Umidità stazione"
+      },
+      "rain_1h": {
+        "name": "Pioggia ultima ora"
+      },
+      "rain_3h": {
+        "name": "Pioggia ultime 3 ore"
+      },
+      "rain_6h": {
+        "name": "Pioggia ultime 6 ore"
+      },
+      "rain_12h": {
+        "name": "Pioggia ultime 12 ore"
+      },
+      "rain_24h": {
+        "name": "Pioggia ultime 24 ore"
+      },
+      "wind_speed": {
+        "name": "Vento stazione"
+      },
+      "wind_gust": {
+        "name": "Raffica stazione"
+      },
+      "wind_direction": {
+        "name": "Direzione vento stazione"
+      },
+      "snow_height": {
+        "name": "Altezza neve"
+      },
+      "hydrometric_level": {
+        "name": "Livello idrometrico"
+      },
+      "last_measure": {
+        "name": "Ultimo dato ARPA"
+      },
+      "temp_max_today": {
+        "name": "Temperatura massima oggi"
+      },
+      "temp_min_today": {
+        "name": "Temperatura minima oggi"
+      },
+      "rain_today": {
+        "name": "Pioggia prevista oggi"
+      },
+      "rain_probability_today": {
+        "name": "Probabilità pioggia oggi"
+      },
+      "temp_max_tomorrow": {
+        "name": "Temperatura massima domani"
+      },
+      "temp_min_tomorrow": {
+        "name": "Temperatura minima domani"
+      },
+      "rain_tomorrow": {
+        "name": "Pioggia prevista domani"
+      },
+      "rain_probability_tomorrow": {
+        "name": "Probabilità pioggia domani"
+      },
+      "alert": {
+        "name": "Allerta meteo",
+        "state": {
+          "non_valutato": "Non valutato",
+          "verde": "Verde",
+          "gialla": "Gialla",
+          "arancione": "Arancione",
+          "rossa": "Rossa"
+        }
+      },
+      "alert_today": {
+        "name": "Allerta oggi",
+        "state": {
+          "non_valutato": "Non valutato",
+          "verde": "Verde",
+          "gialla": "Gialla",
+          "arancione": "Arancione",
+          "rossa": "Rossa"
+        }
+      },
+      "alert_tomorrow": {
+        "name": "Allerta domani",
+        "state": {
+          "non_valutato": "Non valutato",
+          "verde": "Verde",
+          "gialla": "Gialla",
+          "arancione": "Arancione",
+          "rossa": "Rossa"
+        }
+      },
+      "danger_now": {
+        "name": "Pericolo in corso",
+        "state": {
+          "non_valutato": "Non valutato",
+          "verde": "Verde",
+          "gialla": "Gialla",
+          "arancione": "Arancione",
+          "rossa": "Rossa"
+        }
+      },
+      "rain_next_hour": {
+        "name": "Pioggia prevista prossima ora"
+      },
+      "minutes_to_rain": {
+        "name": "Minuti alla pioggia"
+      },
+      "aqi": {
+        "name": "Indice qualità dell'aria"
+      },
+      "forecast_text_tomorrow": {
+        "name": "Previsione domani"
+      },
+      "pm10": {
+        "name": "PM10"
+      },
+      "pm25": {
+        "name": "PM2.5"
+      },
+      "ozone": {
+        "name": "Ozono"
+      },
+      "no2": {
+        "name": "Biossido di azoto"
+      },
+      "air_quality": {
+        "name": "Qualità dell'aria",
+        "state": {
+          "buona": "Buona",
+          "discreta": "Discreta",
+          "moderata": "Moderata",
+          "scadente": "Scadente",
+          "molto_scadente": "Molto scadente",
+          "pessima": "Pessima"
+        }
+      }
+    },
+    "binary_sensor": {
+      "rain_incoming": {
+        "name": "Pioggia in arrivo"
+      }
+    }
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Meteo Piemonte – location",
+        "description": "How do you want to pick the location? You can add the integration several times, one per place in Piedmont.",
+        "menu_options": {
+          "search": "Search the town by name",
+          "map": "Pick a point on the map"
+        }
+      },
+      "search": {
+        "title": "Search the town",
+        "description": "Type the name of a town or hamlet in Piedmont (e.g. Alba, Castagnole, Bardonecchia).",
+        "data": {
+          "query": "Town or hamlet"
+        }
+      },
+      "pick": {
+        "title": "Pick the location",
+        "description": "Several matches found in Piedmont.",
+        "data": {
+          "place": "Location"
+        }
+      },
+      "map": {
+        "title": "Pick on the map",
+        "description": "Move the marker to the location. Home is the default.",
+        "data": {
+          "location": "Location"
+        }
+      },
+      "stations": {
+        "title": "Stations and forecast",
+        "description": "Nearest station: {nearest} ({distance} km). Main station: temperature, humidity, rain (plus hydrometric level/snow if available). Wind station: only stations with an anemometer. Note: ARPA data arrives 3-4 hours late, so current conditions of the weather entity come from Open-Meteo.",
+        "data": {
+          "name": "Name",
+          "station": "Main ARPA station",
+          "wind_station": "ARPA station for wind",
+          "model": "Forecast model",
+          "fill_best_match": "Fill missing days with best_match (ICON-2I covers 3 days only)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the service (ARPA Piemonte or Open-Meteo). Try again later.",
+      "no_stations": "No ARPA station found.",
+      "too_short": "Type at least 2 letters.",
+      "not_found": "No location with this name found in Piedmont.",
+      "too_far": "The location is too far from the ARPA Piemonte stations (more than 25 km): pick a point in Piedmont."
+    },
+    "abort": {
+      "already_configured": "This location is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Meteo Piemonte options",
+        "description": "Main station: temperature, humidity, rain (plus hydrometric level/snow if available). Wind station: only stations with an anemometer. Note: ARPA data arrives 3-4 hours late, so current conditions of the weather entity come from Open-Meteo.",
+        "data": {
+          "station": "Main ARPA station",
+          "wind_station": "ARPA station for wind",
+          "model": "Forecast model",
+          "fill_best_match": "Fill missing days with best_match (ICON-2I covers 3 days only)",
+          "arpa_interval": "ARPA update interval",
+          "forecast_interval": "Forecast update interval",
+          "alert_zone": "ARPA alert zone"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Cannot reach the service (ARPA Piemonte or Open-Meteo). Try again later."
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "italia_meteo_arpae_icon_2i": "ICON-2I ItaliaMeteo-ARPAE (2 km, 3 days) – recommended",
+        "best_match": "Open-Meteo best match (7 days)",
+        "icon_seamless": "DWD ICON (7 days)",
+        "meteofrance_seamless": "Météo-France AROME/ARPEGE (4 days)",
+        "ecmwf_ifs025": "ECMWF IFS (7 days)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Station temperature"
+      },
+      "humidity": {
+        "name": "Station humidity"
+      },
+      "rain_1h": {
+        "name": "Rain last hour"
+      },
+      "rain_3h": {
+        "name": "Rain last 3 hours"
+      },
+      "rain_6h": {
+        "name": "Rain last 6 hours"
+      },
+      "rain_12h": {
+        "name": "Rain last 12 hours"
+      },
+      "rain_24h": {
+        "name": "Rain last 24 hours"
+      },
+      "wind_speed": {
+        "name": "Station wind"
+      },
+      "wind_gust": {
+        "name": "Station gust"
+      },
+      "wind_direction": {
+        "name": "Station wind direction"
+      },
+      "snow_height": {
+        "name": "Snow height"
+      },
+      "hydrometric_level": {
+        "name": "Hydrometric level"
+      },
+      "last_measure": {
+        "name": "Last ARPA data"
+      },
+      "temp_max_today": {
+        "name": "Max temperature today"
+      },
+      "temp_min_today": {
+        "name": "Min temperature today"
+      },
+      "rain_today": {
+        "name": "Forecast rain today"
+      },
+      "rain_probability_today": {
+        "name": "Rain probability today"
+      },
+      "temp_max_tomorrow": {
+        "name": "Max temperature tomorrow"
+      },
+      "temp_min_tomorrow": {
+        "name": "Min temperature tomorrow"
+      },
+      "rain_tomorrow": {
+        "name": "Forecast rain tomorrow"
+      },
+      "rain_probability_tomorrow": {
+        "name": "Rain probability tomorrow"
+      },
+      "alert": {
+        "name": "Weather alert",
+        "state": {
+          "non_valutato": "Not assessed",
+          "verde": "Green",
+          "gialla": "Yellow",
+          "arancione": "Orange",
+          "rossa": "Red"
+        }
+      },
+      "alert_today": {
+        "name": "Alert today",
+        "state": {
+          "non_valutato": "Not assessed",
+          "verde": "Green",
+          "gialla": "Yellow",
+          "arancione": "Orange",
+          "rossa": "Red"
+        }
+      },
+      "alert_tomorrow": {
+        "name": "Alert tomorrow",
+        "state": {
+          "non_valutato": "Not assessed",
+          "verde": "Green",
+          "gialla": "Yellow",
+          "arancione": "Orange",
+          "rossa": "Red"
+        }
+      },
+      "danger_now": {
+        "name": "Current danger",
+        "state": {
+          "non_valutato": "Not assessed",
+          "verde": "Green",
+          "gialla": "Yellow",
+          "arancione": "Orange",
+          "rossa": "Red"
+        }
+      },
+      "rain_next_hour": {
+        "name": "Rain next hour"
+      },
+      "minutes_to_rain": {
+        "name": "Minutes to rain"
+      },
+      "aqi": {
+        "name": "Air quality index"
+      },
+      "forecast_text_tomorrow": {
+        "name": "Forecast tomorrow"
+      },
+      "pm10": {
+        "name": "PM10"
+      },
+      "pm25": {
+        "name": "PM2.5"
+      },
+      "ozone": {
+        "name": "Ozone"
+      },
+      "no2": {
+        "name": "Nitrogen dioxide"
+      },
+      "air_quality": {
+        "name": "Air quality",
+        "state": {
+          "buona": "Good",
+          "discreta": "Fair",
+          "moderata": "Moderate",
+          "scadente": "Poor",
+          "molto_scadente": "Very poor",
+          "pessima": "Extremely poor"
+        }
+      }
+    },
+    "binary_sensor": {
+      "rain_incoming": {
+        "name": "Rain incoming"
+      }
+    }
+  }
+}

@@ -1,0 +1,1391 @@
+/*
+ * Meteo Piemonte Card
+ * Card Lovelace inclusa nell'integrazione meteo_piemonte (registrata automaticamente).
+ *   type: custom:meteo-piemonte-card
+ *   entity: weather.meteo_piemonte
+ */
+const CARD_VERSION = "1.7.0";
+
+const COND_IT = {
+  "clear-night": "Sereno",
+  cloudy: "Nuvoloso",
+  exceptional: "Eccezionale",
+  fog: "Nebbia",
+  hail: "Grandine",
+  lightning: "Temporale",
+  "lightning-rainy": "Temporale con pioggia",
+  partlycloudy: "Poco nuvoloso",
+  pouring: "Pioggia forte",
+  rainy: "Pioggia",
+  snowy: "Neve",
+  "snowy-rainy": "Pioggia mista a neve",
+  sunny: "Soleggiato",
+  windy: "Ventoso",
+  "windy-variant": "Ventoso",
+};
+
+const BG = {
+  sunny: ["#2f80ed", "#56ccf2"],
+  "clear-night": ["#0f2027", "#2c5364"],
+  partlycloudy: ["#4b79a1", "#7fa7c9"],
+  "partlycloudy-night": ["#141e30", "#35577d"],
+  cloudy: ["#5c6b80", "#9aa8ba"],
+  fog: ["#7a8794", "#b8c3cc"],
+  rainy: ["#34495e", "#5d7a94"],
+  pouring: ["#232f3e", "#46586c"],
+  snowy: ["#6f8db5", "#b7cde6"],
+  "snowy-rainy": ["#4f6782", "#91a8c2"],
+  lightning: ["#232526", "#4b4f57"],
+  "lightning-rainy": ["#1c1f26", "#414652"],
+  hail: ["#4f6782", "#91a8c2"],
+  windy: ["#3f6e8c", "#78a6c0"],
+  "windy-variant": ["#3f6e8c", "#78a6c0"],
+  exceptional: ["#8e2de2", "#4a00e0"],
+};
+
+const CARDINALS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+const cardinal = (deg) => (deg == null || isNaN(deg) ? "" : CARDINALS[Math.round((deg % 360) / 22.5) % 16]);
+
+// Sensori dell'integrazione (translation_key -> ruolo)
+const STATION_KEYS = ["temperature", "humidity", "rain_1h", "rain_24h", "hydrometric_level", "snow_height", "wind_speed", "wind_gust", "wind_direction"];
+
+/* ------------------------------------------------------------------ icone SVG */
+
+const SUN = (cx, cy, r, anim = true) => `
+  <g class="${anim ? "spin" : ""}" style="transform-origin:${cx}px ${cy}px">
+    ${[0, 45, 90, 135, 180, 225, 270, 315]
+      .map((a) => {
+        const rad = (a * Math.PI) / 180;
+        const x1 = cx + Math.cos(rad) * (r + 5), y1 = cy + Math.sin(rad) * (r + 5);
+        const x2 = cx + Math.cos(rad) * (r + 11), y2 = cy + Math.sin(rad) * (r + 11);
+        return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#FFC93C" stroke-width="3.5" stroke-linecap="round"/>`;
+      })
+      .join("")}
+  </g>
+  <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#mp-sun)"/>`;
+
+const MOON = (cx, cy, r) => `
+  <path d="M${cx + r * 0.35} ${cy - r} a${r} ${r} 0 1 0 ${r * 0.65} ${r * 1.55} a${r * 0.82} ${r * 0.82} 0 0 1 -${r * 0.65} -${r * 1.55}z"
+    fill="#F6E7A8" transform="rotate(-15 ${cx} ${cy})"/>`;
+
+const STARS = `<g class="twinkle"><circle cx="12" cy="14" r="1.3" fill="#fff"/><circle cx="52" cy="10" r="1" fill="#fff"/><circle cx="56" cy="30" r="1.2" fill="#fff"/></g>`;
+
+const CLOUD = (dx, dy, s, fill = "url(#mp-cloud)", cls = "drift") => `
+  <path class="${cls}" transform="translate(${dx} ${dy}) scale(${s})"
+    d="M14 40h30a11 11 0 0 0 0-22a15 15 0 0 0-28.5-3.5A11.5 11.5 0 0 0 14 40z" fill="${fill}"/>`;
+
+const DROPS = (n) =>
+  Array.from({ length: n }, (_, i) => {
+    const x = 20 + i * (24 / Math.max(n - 1, 1));
+    return `<line class="drop" style="animation-delay:${(i * 0.27).toFixed(2)}s" x1="${x}" y1="46" x2="${x - 3}" y2="54" stroke="#5DB0FF" stroke-width="3" stroke-linecap="round"/>`;
+  }).join("");
+
+const FLAKES = (n, off = 0) =>
+  Array.from({ length: n }, (_, i) => {
+    const x = 20 + off + i * 12;
+    return `<text class="flake" style="animation-delay:${(i * 0.4).toFixed(1)}s" x="${x}" y="56" font-size="11" fill="#7cc0ff" stroke="#3d8fd9" stroke-width="0.4" text-anchor="middle">❄</text>`;
+  }).join("");
+
+const BOLT = `<path class="bolt" d="M33 40 l-6 11h6l-4 10 11-14h-6l4-7z" fill="#FFD43B"/>`;
+const FOG = `<g stroke="#e8eef4" stroke-width="3" stroke-linecap="round" class="fogl">
+  <line x1="12" y1="46" x2="50" y2="46"/><line x1="18" y1="53" x2="56" y2="53"/><line x1="10" y1="60" x2="40" y2="60"/></g>`;
+const WIND = `<g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" class="drift">
+  <path d="M8 26h30a7 7 0 1 0-7-7"/><path d="M8 36h40a7 7 0 1 1-7 7"/><path d="M8 46h22"/></g>`;
+
+function iconSvg(cond, night = false, anim = true) {
+  const dark = "url(#mp-cloud-dark)";
+  let body;
+  switch (cond) {
+    case "sunny":
+      body = night ? MOON(32, 32, 16) + STARS : SUN(32, 32, 14, anim);
+      break;
+    case "clear-night":
+      body = MOON(32, 32, 16) + STARS;
+      break;
+    case "partlycloudy":
+      body = (night ? MOON(24, 22, 12) : SUN(24, 22, 10, anim)) + CLOUD(6, 10, 1);
+      break;
+    case "cloudy":
+      body = CLOUD(-2, 2, 0.8, "url(#mp-cloud-grey)", "drift slow") + CLOUD(6, 10, 1);
+      break;
+    case "fog":
+      body = CLOUD(4, -2, 0.9, "url(#mp-cloud-grey)") + FOG;
+      break;
+    case "rainy":
+      body = CLOUD(4, -2, 1, dark) + DROPS(3);
+      break;
+    case "pouring":
+      body = CLOUD(4, -2, 1, dark) + DROPS(5);
+      break;
+    case "snowy":
+      body = CLOUD(4, -2, 1) + FLAKES(3);
+      break;
+    case "snowy-rainy":
+      body = CLOUD(4, -2, 1, dark) + DROPS(2) + FLAKES(2, 6);
+      break;
+    case "hail":
+      body = CLOUD(4, -2, 1, dark) + `<g fill="#fff">${[20, 30, 40].map((x, i) => `<circle class="drop" style="animation-delay:${i * 0.3}s" cx="${x}" cy="50" r="2.5"/>`).join("")}</g>`;
+      break;
+    case "lightning":
+      body = CLOUD(4, -4, 1, dark) + BOLT;
+      break;
+    case "lightning-rainy":
+      body = CLOUD(4, -4, 1, dark) + BOLT + DROPS(2);
+      break;
+    case "windy":
+    case "windy-variant":
+      body = WIND;
+      break;
+    default:
+      body = CLOUD(4, 4, 1, "url(#mp-cloud-grey)");
+  }
+  return `<svg viewBox="0 0 64 64" class="wx ${anim ? "" : "still"}">${body}</svg>`;
+}
+
+const SVG_DEFS = `<svg width="0" height="0" style="position:absolute"><defs>
+  <radialGradient id="mp-sun" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#FFF3A6"/><stop offset="1" stop-color="#FFB01F"/></radialGradient>
+  <linearGradient id="mp-cloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE6F2"/></linearGradient>
+  <linearGradient id="mp-cloud-grey" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E3E9F0"/><stop offset="1" stop-color="#AEBACB"/></linearGradient>
+  <linearGradient id="mp-cloud-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C5CFDB"/><stop offset="1" stop-color="#7E8C9E"/></linearGradient>
+</defs></svg>`;
+
+/* ------------------------------------------------------------------ allerte / aria */
+
+const ALERT_COLORS = { verde: "#43a047", gialla: "#f9d71c", arancione: "#fb8c00", rossa: "#e53935", non_valutato: "#9e9e9e" };
+const ALERT_TEXT = { verde: "Verde", gialla: "Gialla", arancione: "Arancione", rossa: "Rossa", non_valutato: "Non valutato" };
+const PHEN_IT = { idrogeologico: "Idrogeologico", idraulico: "Idraulico", temporali: "Temporali", neve: "Neve", valanghe: "Valanghe" };
+const AQI_CAT = {
+  buona: ["Buona", "#50f0e6"],
+  discreta: ["Discreta", "#50ccaa"],
+  moderata: ["Moderata", "#f0e641"],
+  scadente: ["Scadente", "#ff5050"],
+  molto_scadente: ["Molto scadente", "#960032"],
+  pessima: ["Pessima", "#7d2181"],
+};
+// colori del testo (più scuri, leggibili anche su sfondo chiaro)
+const AQI_TEXT = { buona: "#0a9e95", discreta: "#2e9e7e", moderata: "#a89a00", scadente: "#e53935", molto_scadente: "#b0003a", pessima: "#8e2a93" };
+const AQI_SCALE = ["#50f0e6", "#50ccaa", "#f0e641", "#ff5050", "#960032", "#7d2181"];
+
+/* ------------------------------------------------------------------ helpers */
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function fmt(v, dec = 0) {
+  if (v == null || v === "" || isNaN(Number(v))) return "–";
+  return Number(v).toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function timeHM(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d) ? "" : d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+}
+
+function sameDay(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function dayLabel(iso) {
+  const d = new Date(iso);
+  const now = new Date();
+  const tomorrow = new Date(now.getTime() + 86400000);
+  if (sameDay(d, now)) return "Oggi";
+  if (sameDay(d, tomorrow)) return "Domani";
+  const s = d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/* ------------------------------------------------------------------ radar */
+
+// Radar-DPC (Dipartimento Protezione Civile), licenza CC BY-SA 4.0.
+// Tile WebP pubbliche: <base>/<PROD>/<AAAA>/<MM>/<GG>/<HHMM UTC>/<z>/<x>/<y>/<prod>.webp (zoom max 7)
+const DPC_TILES = "https://s3-prod-dpc-radar-webp-cache.s3.eu-south-1.amazonaws.com";
+const DPC_LAST = "https://radar-api.protezionecivile.it/findLastProductByType?type=";
+const DPC_WEB = "https://radar.protezionecivile.it/";
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
+const RADAR_ZMAX = 7;
+const STEP_MS = 5 * 60 * 1000;
+
+const RADAR_LEGEND = {
+  SRI: { title: "Intensità pioggia (mm/h)", stops: ["#9be7ff", "#3fa9f5", "#1e6bd6", "#22b14c", "#c8e632", "#ffd400", "#ff8c00", "#ff2a00", "#c4007a"], labels: ["debole", "moderata", "forte", "molto forte"] },
+  VMI: { title: "Riflettività (dBZ)", stops: ["#9be7ff", "#3fa9f5", "#22b14c", "#c8e632", "#ffd400", "#ff8c00", "#ff2a00", "#c4007a", "#ffffff"], labels: ["debole", "moderata", "forte", "grandine"] },
+};
+
+const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
+const lat2y = (lat, z) => {
+  const r = (lat * Math.PI) / 180;
+  return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 256 * 2 ** z;
+};
+const pad = (n) => String(n).padStart(2, "0");
+const dpcPath = (d) => `${d.getUTCFullYear()}/${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())}/${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}`;
+
+class RadarView {
+  constructor(host) {
+    this.host = host;
+    this.el = document.createElement("div");
+    this.el.className = "section radar";
+    this.el.innerHTML = `
+      <div class="sec-title">
+        <span><ha-icon icon="mdi:radar"></ha-icon> Radar precipitazioni</span>
+        <span class="muted rtime"></span>
+      </div>
+      <div class="rmap">
+        <div class="rbase"></div>
+        <div class="rframes"></div>
+        <div class="rlabels-map"></div>
+        <div class="rpin"><span></span></div>
+        <a class="rlink" href="${DPC_WEB}" target="_blank" rel="noopener" title="Apri Radar-DPC">
+          <ha-icon icon="mdi:open-in-new"></ha-icon></a>
+        <div class="rmsg"></div>
+      </div>
+      <div class="rbar">
+        <button class="rplay" title="Play/Pausa"><ha-icon icon="mdi:pause"></ha-icon></button>
+        <input class="rslider" type="range" min="0" max="0" value="0">
+      </div>
+      <div class="rlegend"><div class="rgrad"></div><div class="rlabels"></div></div>
+      <div class="note rsrc">Radar-DPC – Dipartimento Protezione Civile (CC BY-SA 4.0) · mappa © Esri, HERE, Garmin, © OpenStreetMap contributors</div>`;
+    this.$ = (s) => this.el.querySelector(s);
+    this.frames = [];
+    this.idx = 0;
+    this.playing = true;
+    this.$(".rplay").addEventListener("click", () => this.toggle());
+    this.$(".rslider").addEventListener("input", (e) => {
+      this.pause();
+      this.show(Number(e.target.value));
+    });
+    this._ro = new ResizeObserver(() => this._layout());
+    this._ro.observe(this.$(".rmap"));
+    this._io = new IntersectionObserver((ents) => {
+      this.visible = ents.some((e) => e.isIntersecting);
+      this._tick();
+    });
+    this._io.observe(this.$(".rmap")); // si ferma anche quando la tendina del radar è chiusa
+  }
+
+  configure({ lat, lon, zoom = 8, product = "SRI", frames = 12, height = 240, dark = false }) {
+    const key = [lat, lon, zoom, product, frames, height, dark].join("|");
+    if (key === this._key) return;
+    this._key = key;
+    Object.assign(this, { lat, lon, zoom: Math.max(RADAR_ZMAX, Math.min(11, zoom)), product, nframes: frames, dark });
+    this.$(".rmap").style.height = `${height}px`;
+    const lg = RADAR_LEGEND[product] || RADAR_LEGEND.SRI;
+    this.$(".rgrad").style.background = `linear-gradient(90deg, ${lg.stops.join(",")})`;
+    this.$(".rlabels").innerHTML = lg.labels.map((l) => `<span>${l}</span>`).join("");
+    this.$(".rgrad").title = lg.title;
+    this._layout(true);
+    this._ensureToken().then(() => this._drawBase());
+    this.refresh();
+  }
+
+  async refresh() {
+    clearTimeout(this._refreshTimer);
+    this._refreshTimer = setTimeout(() => this.refresh(), 5 * 60 * 1000);
+    let last;
+    try {
+      const r = await fetch(DPC_LAST + this.product);
+      const j = await r.json();
+      last = new Date(j.lastProducts[0].time);
+    } catch (e) {
+      // API non raggiungibile: stima (dato disponibile con ~15 min di ritardo)
+      last = new Date(Math.floor((Date.now() - 15 * 60 * 1000) / STEP_MS) * STEP_MS);
+    }
+    if (this._last && last.getTime() === this._last.getTime() && this.frames.length) return;
+    this._last = last;
+    const times = Array.from({ length: this.nframes }, (_, i) => new Date(last.getTime() - (this.nframes - 1 - i) * STEP_MS));
+    this._buildFrames(times);
+  }
+
+  _view() {
+    const w = this.$(".rmap").clientWidth || 400;
+    const h = this.$(".rmap").clientHeight || 240;
+    const z = this.zoom;
+    const cx = lon2x(this.lon, z), cy = lat2y(this.lat, z);
+    return { w, h, z, left: cx - w / 2, top: cy - h / 2 };
+  }
+
+  _layout(force = false) {
+    if (this.lat == null) return;
+    const v = this._view();
+    const sig = `${v.w}x${v.h}`;
+    if (!force && sig === this._layoutSig) return;
+    this._layoutSig = sig;
+    this._drawBase();
+    if (this._times) this._buildFrames(this._times);
+  }
+
+  /* ---- mappa di base ----
+   * "ha":   OpenStreetMap tramite il proxy di Home Assistant (integrazione map_tiles, HA 2026.9+),
+   *         nomi localizzati; token a rotazione dal websocket map_tiles/access_token.
+   *         Mostrata invertita (scura) come fa la mappa di HA.
+   * "esri": Esri Dark Gray Canvas, nessuna chiave; usata se il proxy di HA non c'è.
+   * Il radar si fonde in modalità "lighten": serve una base scura.
+   */
+  setHass(hass, mapStyle) {
+    this._hass = hass;
+    const style = mapStyle || "auto";
+    if (style !== this._mapStyle) {
+      this._mapStyle = style;
+      this._token = null;
+      this._tokenFailed = false;
+      if (this.lat != null) this._ensureToken().then(() => this._drawBase());
+    }
+  }
+
+  _source() {
+    if (this._mapStyle === "esri") return "esri";
+    return this._token ? "ha" : "esri";
+  }
+
+  async _ensureToken(force = false) {
+    if (this._mapStyle === "esri" || !this._hass?.callWS) return;
+    if (!force && (this._token || this._tokenFailed)) return;
+    try {
+      const res = await this._hass.callWS({ type: "map_tiles/access_token" });
+      const tok = typeof res === "string" ? res : res?.token || res?.access_token;
+      if (!tok) throw new Error("token vuoto");
+      this._token = tok;
+      clearTimeout(this._tokenTimer);
+      // HA ruota il token ogni 30 min (due validi alla volta): rinnovo ogni 20
+      this._tokenTimer = setTimeout(() => this._ensureToken(true).then(() => this._drawBase()), 20 * 60 * 1000);
+    } catch (e) {
+      // HA senza integrazione map_tiles (< 2026.9): mappa Esri
+      this._token = null;
+      this._tokenFailed = true;
+    }
+  }
+
+  _tileError(img) {
+    // token scaduto: rinnova una volta, altrimenti passa a Esri
+    if (this._source() === "ha" && !this._retrying) {
+      this._retrying = true;
+      this._ensureToken(true).then(() => {
+        this._drawBase();
+        setTimeout(() => (this._retrying = false), 10000);
+      });
+      return;
+    }
+    img.style.visibility = "hidden";
+  }
+
+  _drawBase() {
+    if (this.lat == null) return;
+    const v = this._view();
+    const src = this._source();
+    const url = (p) => (this._hass?.hassUrl ? this._hass.hassUrl(p) : p);
+    const tiles = [];
+    const labels = [];
+    for (let tx = Math.floor(v.left / 256); tx <= Math.floor((v.left + v.w) / 256); tx++) {
+      for (let ty = Math.floor(v.top / 256); ty <= Math.floor((v.top + v.h) / 256); ty++) {
+        const pos = `left:${Math.round(tx * 256 - v.left)}px;top:${Math.round(ty * 256 - v.top)}px`;
+        if (src === "ha") {
+          tiles.push(`<img src="${url(`/api/map_tiles/raster/${v.z}/${tx}/${ty}.png?token=${encodeURIComponent(this._token)}`)}" style="${pos}" alt="">`);
+        } else {
+          tiles.push(`<img src="${ESRI}/World_Dark_Gray_Base/MapServer/tile/${v.z}/${ty}/${tx}" style="${pos}" alt="">`);
+          labels.push(`<img src="${ESRI}/World_Dark_Gray_Reference/MapServer/tile/${v.z}/${ty}/${tx}" style="${pos}" alt="">`);
+        }
+      }
+    }
+    const base = this.$(".rbase");
+    base.classList.toggle("ha", src === "ha");
+    base.innerHTML = tiles.join("");
+    base.querySelectorAll("img").forEach((i) => i.addEventListener("error", () => this._tileError(i), { once: true }));
+    const lab = this.$(".rlabels-map");
+    lab.innerHTML = labels.join("");
+    lab.querySelectorAll("img").forEach((i) => i.addEventListener("error", () => (i.style.visibility = "hidden"), { once: true }));
+    this.$(".rsrc").textContent =
+      "Radar-DPC – Dipartimento Protezione Civile (CC BY-SA 4.0) · mappa " +
+      (src === "ha" ? "© OpenStreetMap contributors (via Home Assistant)" : "© Esri, HERE, Garmin, © OpenStreetMap contributors");
+  }
+
+  _radarTiles(time) {
+    const v = this._view();
+    const s = 2 ** (v.z - RADAR_ZMAX);
+    const size = 256 * s;
+    const left = v.left / s, top = v.top / s;
+    const path = dpcPath(time);
+    const p = this.product, pl = p.toLowerCase();
+    const out = [];
+    for (let tx = Math.floor(left / 256); tx <= Math.floor((left + v.w / s) / 256); tx++) {
+      for (let ty = Math.floor(top / 256); ty <= Math.floor((top + v.h / s) / 256); ty++) {
+        out.push({
+          src: `${DPC_TILES}/${p}/${path}/${RADAR_ZMAX}/${tx}/${ty}/${pl}.webp`,
+          style: `left:${Math.round((tx * 256 - left) * s)}px;top:${Math.round((ty * 256 - top) * s)}px;width:${size + 1}px;height:${size + 1}px`,
+        });
+      }
+    }
+    return out;
+  }
+
+  _buildFrames(times) {
+    this._times = times;
+    const box = this.$(".rframes");
+    box.innerHTML = "";
+    this.frames = times.map((t) => {
+      const layer = document.createElement("div");
+      layer.className = "rframe";
+      layer.innerHTML = this._radarTiles(t)
+        .map((tl) => `<img src="${tl.src}" style="${tl.style}" alt="" onerror="this.style.visibility='hidden'">`)
+        .join("");
+      box.appendChild(layer);
+      return { time: t, layer };
+    });
+    const sl = this.$(".rslider");
+    sl.max = String(Math.max(this.frames.length - 1, 0));
+    this.show(this.frames.length - 1);
+    this.$(".rmsg").textContent = "";
+    this._tick();
+  }
+
+  show(i) {
+    if (!this.frames.length) return;
+    this.idx = (i + this.frames.length) % this.frames.length;
+    this.frames.forEach((f, k) => f.layer.classList.toggle("on", k === this.idx));
+    const f = this.frames[this.idx];
+    const isLast = this.idx === this.frames.length - 1;
+    this.$(".rtime").textContent = `${f.time.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}${isLast ? " · ultimo" : ""}`;
+    this.$(".rslider").value = String(this.idx);
+  }
+
+  toggle() {
+    this.playing ? this.pause() : this.play();
+  }
+
+  play() {
+    this.playing = true;
+    this.$(".rplay ha-icon").setAttribute("icon", "mdi:pause");
+    this._tick();
+  }
+
+  pause() {
+    this.playing = false;
+    this.$(".rplay ha-icon").setAttribute("icon", "mdi:play");
+    clearTimeout(this._anim);
+  }
+
+  _tick() {
+    clearTimeout(this._anim);
+    if (!this.playing || !this.visible || this.frames.length < 2) return;
+    const last = this.idx === this.frames.length - 1;
+    this._anim = setTimeout(() => {
+      this.show(this.idx + 1);
+      this._tick();
+    }, last ? 2200 : 550);
+  }
+
+  destroy() {
+    clearTimeout(this._anim);
+    clearTimeout(this._refreshTimer);
+    clearTimeout(this._tokenTimer);
+    this._ro.disconnect();
+    this._io.disconnect();
+  }
+}
+
+/* ------------------------------------------------------------------ sezioni */
+
+// Sezioni disponibili, nell'ordine predefinito
+const SECTIONS = ["current", "alert", "nowcast", "tomorrow", "hourly", "daily", "radar", "air", "station"];
+const SECTION_LABELS = {
+  current: "Meteo attuale",
+  alert: "Allerta meteo ARPA",
+  nowcast: "Pioggia in arrivo",
+  tomorrow: "Previsione per domani",
+  air: "Qualità dell'aria",
+  hourly: "Prossime ore",
+  daily: "Prossimi giorni",
+  radar: "Radar",
+  station: "Misure stazione ARPA",
+};
+// sezioni che si possono chiudere a tendina (il meteo attuale resta sempre aperto)
+const COLLAPSIBLE = ["alert", "nowcast", "tomorrow", "hourly", "daily", "radar", "air", "station"];
+const LEGACY_FLAGS = { hourly: "show_hourly", daily: "show_daily", radar: "show_radar", station: "show_station" };
+
+function resolveSections(config) {
+  let list = Array.isArray(config.sections) ? config.sections.filter((x) => SECTIONS.includes(x)) : SECTIONS.slice();
+  list = [...new Set(list)];
+  // compatibilità con le vecchie opzioni show_xxx: false
+  return list.filter((sec) => !(LEGACY_FLAGS[sec] && config[LEGACY_FLAGS[sec]] === false));
+}
+
+/* ------------------------------------------------------------------ card */
+
+class MeteoPiemonteCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("meteo-piemonte-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const ent = Object.values(hass.entities || {}).find((e) => e.platform === "meteo_piemonte" && e.entity_id.startsWith("weather."));
+    const any = Object.keys(hass.states).find((id) => id.startsWith("weather."));
+    return { entity: ent ? ent.entity_id : any || "" };
+  }
+
+  setConfig(config) {
+    if (!config || !config.entity) throw new Error("Specifica un'entità weather (entity)");
+    this._config = {
+      sections: SECTIONS.slice(),
+      hours: 24,
+      animated: true,
+      radar_product: "SRI",
+      radar_zoom: 8,
+      radar_frames: 12,
+      radar_height: 240,
+      radar_map: "auto",
+      ...config,
+    };
+    this._forecast = { daily: null, hourly: null };
+    this._sig = null;
+    this._loadCollapsed();
+    if (this._hass) this._subscribe();
+    this._render();
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (first || this._subEntity !== this._config?.entity) this._subscribe();
+    const sig = this._signature();
+    if (sig !== this._sig) {
+      this._sig = sig;
+      this._render();
+    }
+  }
+
+  connectedCallback() {
+    if (this._hass && !this._unsubs) this._subscribe();
+    if (this._hass && this._config) {
+      this._sig = null;
+      this._render();
+    }
+  }
+
+  disconnectedCallback() {
+    this._unsubscribe();
+    if (this._radar) {
+      this._radar.destroy();
+      this._radar = null;
+    }
+    this._skeleton = null;
+  }
+
+  getCardSize() {
+    return 8;
+  }
+
+  _has(section) {
+    return resolveSections(this._config || {}).includes(section);
+  }
+
+  /* ---- tendine: sezioni apribili/chiudibili, stato ricordato nel browser ---- */
+  _storageKey() {
+    return `meteo-piemonte-card:collapsed:${this._config.entity}`;
+  }
+
+  _loadCollapsed() {
+    // stato salvato: { cfg: <collapsed della configurazione>, state: [sezioni chiuse] }
+    // se nel frattempo la configurazione è cambiata, vale quella nuova
+    const cfg = Array.isArray(this._config.collapsed) ? this._config.collapsed : [];
+    let saved = null;
+    try {
+      saved = JSON.parse(window.localStorage.getItem(this._storageKey()) || "null");
+    } catch (e) {
+      saved = null;
+    }
+    const useSaved = saved && Array.isArray(saved.state) && JSON.stringify(saved.cfg || []) === JSON.stringify(cfg);
+    const initial = useSaved ? saved.state : cfg;
+    this._collapsed = new Set(initial.filter((x) => COLLAPSIBLE.includes(x)));
+  }
+
+  _saveCollapsed() {
+    const cfg = Array.isArray(this._config.collapsed) ? this._config.collapsed : [];
+    try {
+      window.localStorage.setItem(this._storageKey(), JSON.stringify({ cfg, state: [...this._collapsed] }));
+    } catch (e) {
+      /* storage non disponibile: lo stato vale solo finché la pagina resta aperta */
+    }
+  }
+
+  _toggleSection(sec) {
+    if (!COLLAPSIBLE.includes(sec)) return;
+    this._collapsed.has(sec) ? this._collapsed.delete(sec) : this._collapsed.add(sec);
+    this._saveCollapsed();
+    this._applyCollapse();
+  }
+
+  _applyCollapse() {
+    if (!this._skeleton) return;
+    for (const sec of COLLAPSIBLE) {
+      const slot = this._skeleton.querySelector(`.s-${sec}`);
+      if (!slot) continue;
+      const title = slot.querySelector(".sec-title");
+      if (title && !title.querySelector(".chev")) {
+        const chev = document.createElement("ha-icon");
+        chev.className = "chev";
+        chev.setAttribute("icon", "mdi:chevron-up");
+        title.appendChild(chev);
+        title.setAttribute("role", "button");
+        title.setAttribute("tabindex", "0");
+      }
+      const closed = this._collapsed.has(sec);
+      slot.classList.toggle("collapsed", closed);
+      if (title) title.setAttribute("aria-expanded", String(!closed));
+    }
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: "auto" };
+  }
+
+  _unsubscribe() {
+    (this._unsubs || []).forEach((p) => Promise.resolve(p).then((u) => typeof u === "function" && u()).catch(() => {}));
+    this._unsubs = null;
+  }
+
+  _subscribe() {
+    if (!this._hass || !this._config || !this._hass.connection) return;
+    this._unsubscribe();
+    this._subEntity = this._config.entity;
+    const types = [];
+    if (this._has("daily") || this._has("current")) types.push("daily");
+    if (this._has("hourly")) types.push("hourly");
+    this._unsubs = types.map((t) =>
+      this._hass.connection
+        .subscribeMessage(
+          (ev) => {
+            this._forecast[t] = ev.forecast || [];
+            this._sig = null;
+            this._render();
+          },
+          { type: "weather/subscribe_forecast", forecast_type: t, entity_id: this._config.entity }
+        )
+        .catch((err) => console.warn("meteo-piemonte-card: forecast", t, err))
+    );
+  }
+
+  /* sensori collegati (stesso dispositivo dell'entità weather) */
+  _related() {
+    const hass = this._hass;
+    const out = {};
+    const reg = hass.entities || {};
+    const me = reg[this._config.entity];
+    if (me && me.device_id) {
+      for (const e of Object.values(reg)) {
+        if (e.device_id !== me.device_id || !/^(binary_)?sensor\./.test(e.entity_id)) continue;
+        const key = e.translation_key || STATION_KEYS.find((k) => e.entity_id.endsWith("_" + k));
+        if (key) out[key] = e.entity_id;
+      }
+    }
+    // override manuali da configurazione: sensors: { temperature: sensor.xxx }
+    Object.assign(out, this._config.sensors || {});
+    return out;
+  }
+
+  _signature() {
+    const h = this._hass;
+    if (!h || !this._config) return "";
+    const ids = [this._config.entity, "sun.sun", ...Object.values(this._related())];
+    return ids.map((id) => h.states[id]?.last_updated || "").join("|") + `|${!!h.themes?.darkMode}`;
+  }
+
+  _isNight(date) {
+    const sun = this._hass?.states["sun.sun"];
+    if (!date) return sun ? sun.state === "below_horizon" : false;
+    if (!sun) {
+      const h = date.getHours();
+      return h < 7 || h >= 18;
+    }
+    const rise = new Date(sun.attributes.next_rising);
+    const set = new Date(sun.attributes.next_setting);
+    const mins = (d) => d.getHours() * 60 + d.getMinutes();
+    const m = mins(date);
+    return m < mins(rise) || m >= mins(set);
+  }
+
+  _moreInfo(entityId) {
+    if (!entityId) return;
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  }
+
+  _render() {
+    if (!this._config) return;
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    const hass = this._hass;
+    const st = hass?.states[this._config.entity];
+    if (!hass || !st) {
+      this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card><div class="warn">Entità non trovata: ${esc(this._config.entity)}</div></ha-card>`;
+      return;
+    }
+
+    const a = st.attributes;
+    const cond = st.state;
+    const night = cond === "clear-night" || this._isNight(null);
+    const bgKey = cond === "partlycloudy" && night ? "partlycloudy-night" : cond;
+    const [c1, c2] = BG[bgKey] || BG.cloudy;
+    const anim = this._config.animated !== false;
+    const tu = a.temperature_unit || "°C";
+    const ws = a.wind_speed_unit || "km/h";
+
+    const daily = this._forecast.daily || [];
+    const today = daily.find((d) => sameDay(new Date(d.datetime), new Date())) || daily[0];
+    const rel = this._related();
+    const sv = (k) => (rel[k] ? hass.states[rel[k]] : undefined);
+    const name = this._config.name || a.friendly_name || "Meteo";
+
+    /* ---------- header */
+    const header = `
+      <div class="hero" style="--c1:${c1};--c2:${c2}">
+        <div class="hero-top">
+          <div class="place">
+            <div class="name">${esc(name)}</div>
+            <div class="cond">${esc(COND_IT[cond] || cond)}</div>
+          </div>
+          <div class="big-icon">${iconSvg(cond, night, anim)}</div>
+        </div>
+        <div class="hero-temp">
+          <div class="temp clickable" data-entity="${esc(this._config.entity)}">${fmt(a.temperature, 0)}<span>${esc(tu)}</span></div>
+          <div class="temp-side">
+            ${a.apparent_temperature != null ? `<div>Percepita ${fmt(a.apparent_temperature, 0)}°</div>` : ""}
+            ${today ? `<div class="minmax"><span>↑ ${fmt(today.temperature, 0)}°</span><span>↓ ${fmt(today.templow, 0)}°</span></div>` : ""}
+          </div>
+        </div>
+        <div class="chips">
+          ${this._chip("mdi:water-percent", `${fmt(a.humidity, 0)}%`, "Umidità")}
+          ${this._chip("mdi:navigation", `${fmt(a.wind_speed, 0)} ${esc(ws)} ${cardinal(a.wind_bearing)}`, "Vento", a.wind_bearing != null ? a.wind_bearing + 180 : null)}
+          ${a.wind_gust_speed != null ? this._chip("mdi:weather-windy", `${fmt(a.wind_gust_speed, 0)} ${esc(ws)}`, "Raffica") : ""}
+          ${this._chip("mdi:gauge", `${fmt(a.pressure, 0)} hPa`, "Pressione")}
+          ${a.cloud_coverage != null ? this._chip("mdi:cloud-percent-outline", `${fmt(a.cloud_coverage, 0)}%`, "Nuvolosità") : ""}
+          ${today && today.precipitation_probability != null ? this._chip("mdi:umbrella-outline", `${fmt(today.precipitation_probability, 0)}%`, "Prob. pioggia oggi") : ""}
+        </div>
+      </div>`;
+
+    /* ---------- allerta meteo ARPA */
+    let alertHtml = "";
+    const al = sv("alert");
+    if (this._has("alert") && al && al.state !== "unavailable" && al.state !== "unknown") {
+      const at = al.attributes;
+      const today = sv("alert_today")?.state;
+      const tomorrow = sv("alert_tomorrow")?.state;
+      const danger = sv("danger_now")?.state;
+      const zoneTxt = `Zona ${esc(at.zona || "")}${at.nome_zona ? ` · ${esc(at.nome_zona)}` : ""}`;
+      const pill = (lv, label) =>
+        `<div class="apill" style="--ac:${ALERT_COLORS[lv] || "#9e9e9e"}"><span class="adot"></span><div><div class="apl">${label}</div><div class="apv">${esc(ALERT_TEXT[lv] || lv || "–")}</div></div></div>`;
+      const issues = [];
+      for (const ph of Object.keys(PHEN_IT)) {
+        for (const [day, dl] of [["oggi", "oggi"], ["domani", "domani"]]) {
+          const lv = at[`${ph}_${day}`];
+          if (lv && lv !== "verde" && lv !== "non_valutato") issues.push(`<span class="aiss" style="--ac:${ALERT_COLORS[lv]}">${PHEN_IT[ph]} ${dl}: ${esc(ALERT_TEXT[lv])}</span>`);
+        }
+      }
+      const allGreen = al.state === "verde" && (!danger || danger === "verde" || danger === "non_valutato");
+      alertHtml = `
+        <div class="section alert-sec ${allGreen ? "ok" : "warn"}" style="--ac:${ALERT_COLORS[al.state] || "#9e9e9e"}">
+          <div class="sec-title">
+            <span><ha-icon icon="${allGreen ? "mdi:shield-check-outline" : "mdi:alert"}"></ha-icon> ${allGreen ? "Nessuna allerta" : `Allerta ${esc((ALERT_TEXT[al.state] || al.state).toLowerCase())}`}</span>
+            <span class="muted">${zoneTxt}</span>
+          </div>
+          <div class="apills clickable" data-entity="${esc(rel.alert)}">${pill(today, "Oggi")}${pill(tomorrow, "Domani")}
+            ${danger && danger !== "non_valutato" ? pill(danger, "Pericolo in corso") : ""}</div>
+          ${issues.length ? `<div class="aissues">${issues.join("")}</div>` : ""}
+          ${at.effetti ? `<div class="aeff">${esc(at.effetti)}</div>` : ""}
+          <div class="note">Bollettino ARPA ${esc(at.bollettino || "")}${at.link ? ` · <a href="${esc(at.link)}" target="_blank" rel="noopener">dettagli</a>` : ""}</div>
+        </div>`;
+    }
+
+    /* ---------- pioggia in arrivo */
+    let nowcastHtml = "";
+    const mtr = sv("minutes_to_rain");
+    const rnh = sv("rain_next_hour");
+    if (this._has("nowcast") && rnh && rnh.state !== "unavailable") {
+      const series = rnh.attributes.serie_15_minuti || [];
+      const mins = mtr && !isNaN(parseFloat(mtr.state)) ? Number(mtr.state) : null;
+      const snow = !!mtr?.attributes?.neve;
+      const what = snow ? "Neve" : "Pioggia";
+      let headline;
+      if (mins === null) headline = "Niente pioggia nelle prossime 2 ore";
+      else if (mins === 0) headline = snow ? "Sta nevicando" : "Sta piovendo";
+      else headline = `${what} tra ${mins} min`;
+      const maxMm = Math.max(1, ...series.map((x) => x.mm || 0));
+      const bars = series
+        .map((x) => {
+          const d = new Date(x.t);
+          const h = Math.round(((x.mm || 0) / maxMm) * 100);
+          return `<div class="nbar" title="${fmt(x.mm, 1)} mm"><div class="nfill" style="height:${x.mm > 0 ? Math.max(h, 6) : 0}%"></div>
+            <div class="nlab">${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}</div></div>`;
+        })
+        .join("");
+      nowcastHtml = `
+        <div class="section now-sec ${mins === null ? "dry" : "wet"}">
+          <div class="sec-title">
+            <span><ha-icon icon="${mins === null ? "mdi:weather-partly-cloudy" : snow ? "mdi:weather-snowy" : "mdi:weather-pouring"}"></ha-icon> ${headline}</span>
+            <span class="muted">${rnh.state !== "unknown" ? `${fmt(rnh.state, 1)} mm nella prossima ora` : ""}</span>
+          </div>
+          ${series.length && mins !== null ? `<div class="nbars clickable" data-entity="${esc(rel.rain_next_hour)}">${bars}</div>` : ""}
+        </div>`;
+    }
+
+    /* ---------- previsione testuale per domani */
+    let tomorrowHtml = "";
+    const ft = sv("forecast_text_tomorrow");
+    if (this._has("tomorrow") && ft && ft.attributes.testo) {
+      const fa = ft.attributes;
+      const dTom = daily.find((d) => {
+        const x = new Date(d.datetime);
+        const t = new Date(Date.now() + 86400000);
+        return sameDay(x, t);
+      });
+      const when = fa.giorno ? new Date(`${fa.giorno}T12:00:00`) : null;
+      const dayName = when ? when.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) : "";
+      tomorrowHtml = `
+        <div class="section tom-sec">
+          <div class="sec-title">
+            <span><ha-icon icon="mdi:text-box-outline"></ha-icon> Previsione per domani</span>
+            <span class="muted">${esc(dayName)}</span>
+          </div>
+          <div class="tom clickable" data-entity="${esc(rel.forecast_text_tomorrow)}">
+            ${dTom ? `<div class="tom-ic">${iconSvg(dTom.condition, false, false)}</div>` : ""}
+            <div class="tom-body">
+              <div class="tom-temp"><span class="tlo">${fmt(fa.minima, 0)}°</span><span class="tsep">/</span><span class="thi">${fmt(fa.massima, 0)}°</span>
+                ${fa.pioggia_mm > 0 ? `<span class="train"><ha-icon icon="mdi:water"></ha-icon>${fmt(fa.pioggia_mm, 1)} mm</span>` : ""}</div>
+              <div class="tom-text">${esc(fa.testo)}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    /* ---------- qualità dell'aria */
+    let airHtml = "";
+    const aqi = sv("aqi");
+    if (this._has("air") && aqi && !isNaN(parseFloat(aqi.state))) {
+      const val = Number(aqi.state);
+      const [catTxt, catCol] = AQI_CAT[aqi.attributes.categoria] || ["–", "#9e9e9e"];
+      const pos = Math.min(val, 120) / 120 * 100;
+      const ptile = (key, label) => {
+        const st = sv(key);
+        if (!st || isNaN(parseFloat(st.state))) return "";
+        return `<div class="tile clickable" data-entity="${esc(rel[key])}"><div class="tv">${fmt(st.state, 0)}<small>µg/m³</small></div><div class="tl">${label}</div></div>`;
+      };
+      const maxT = aqi.attributes.massimo_domani;
+      airHtml = `
+        <div class="section air-sec">
+          <div class="sec-title">
+            <span><ha-icon icon="mdi:air-filter"></ha-icon> Qualità dell'aria: <b style="color:${AQI_TEXT[aqi.attributes.categoria] || catCol}">${catTxt}</b></span>
+            <span class="muted">indice europeo ${fmt(val, 0)}</span>
+          </div>
+          <div class="aqbar clickable" data-entity="${esc(rel.aqi)}">
+            <div class="aqscale" style="background:linear-gradient(90deg, ${AQI_SCALE.join(",")})"></div>
+            <div class="aqmark" style="left:${pos.toFixed(1)}%"></div>
+            <div class="aqlabels"><span>buona</span><span>moderata</span><span>pessima</span></div>
+          </div>
+          <div class="tiles">${ptile("pm10", "PM10")}${ptile("pm25", "PM2.5")}${ptile("ozone", "Ozono")}${ptile("no2", "NO₂")}</div>
+          ${maxT != null ? `<div class="note">Domani: indice fino a ${fmt(maxT, 0)} (${(AQI_CAT[maxT <= 20 ? "buona" : maxT <= 40 ? "discreta" : maxT <= 60 ? "moderata" : maxT <= 80 ? "scadente" : maxT <= 100 ? "molto_scadente" : "pessima"] || ["–"])[0].toLowerCase()}) · dati CAMS Copernicus</div>` : ""}
+        </div>`;
+    }
+
+    /* ---------- stazione ARPA */
+    let station = "";
+    if (this._has("station")) {
+      const tiles = [];
+      const tile = (key, icon, label, dec, extra = "") => {
+        const s = sv(key);
+        if (!s || s.state === "unavailable" || s.state === "unknown") return;
+        const unit = s.attributes.unit_of_measurement || "";
+        tiles.push(`
+          <div class="tile clickable" data-entity="${esc(rel[key])}">
+            <ha-icon icon="${icon}"></ha-icon>
+            <div class="tv">${fmt(s.state, dec)}<small>${esc(unit)}</small>${extra}</div>
+            <div class="tl">${label}</div>
+          </div>`);
+      };
+      tile("temperature", "mdi:thermometer", "Temperatura", 1);
+      tile("humidity", "mdi:water-percent", "Umidità", 0);
+      tile("rain_1h", "mdi:weather-rainy", "Pioggia 1 h", 1);
+      tile("rain_24h", "mdi:cup-water", "Pioggia 24 h", 1);
+      tile("hydrometric_level", "mdi:waves-arrow-up", "Livello idrom.", 2);
+      tile("snow_height", "mdi:snowflake", "Neve", 0);
+      const wdir = sv("wind_direction");
+      tile("wind_speed", "mdi:weather-windy", "Vento", 0, wdir && !isNaN(wdir.state) ? ` <span class="dir">${cardinal(Number(wdir.state))}</span>` : "");
+      tile("wind_gust", "mdi:weather-windy-variant", "Raffica", 0);
+
+      if (tiles.length) {
+        const ref = sv("temperature") || sv("rain_24h") || sv("humidity");
+        const stName = ref?.attributes?.stazione || a.stazione_arpa || "";
+        const when = ref?.attributes?.ora_misura;
+        const windSt = sv("wind_speed")?.attributes?.stazione;
+        const ageH = when ? (Date.now() - new Date(when).getTime()) / 3600000 : null;
+        station = `
+          <div class="section">
+            <div class="sec-title">
+              <span><ha-icon icon="mdi:access-point"></ha-icon> Stazione ARPA ${esc(stName)}</span>
+              <span class="muted">${when ? `misura delle ${timeHM(when)}${ageH != null && ageH >= 2 ? ` · ${Math.round(ageH)} h fa` : ""}` : ""}</span>
+            </div>
+            <div class="tiles">${tiles.join("")}</div>
+            ${windSt && windSt !== stName ? `<div class="note">Vento: stazione ${esc(windSt)}</div>` : ""}
+          </div>`;
+      }
+    }
+
+    /* ---------- orarie */
+    let hourly = "";
+    const hf = (this._forecast.hourly || []).slice(0, Number(this._config.hours) || 24);
+    if (this._has("hourly") && hf.length) {
+      hourly = `
+        <div class="section">
+          <div class="sec-title"><span><ha-icon icon="mdi:clock-outline"></ha-icon> Prossime ore</span></div>
+          <div class="hours">
+            ${hf
+              .map((h) => {
+                const d = new Date(h.datetime);
+                const p = h.precipitation;
+                const pp = h.precipitation_probability;
+                const rain = p != null && p > 0 ? `${fmt(p, 1)} mm` : pp ? `${fmt(pp, 0)}%` : "";
+                return `<div class="hour">
+                  <div class="hh">${d.getHours().toString().padStart(2, "0")}</div>
+                  <div class="hi">${iconSvg(h.condition, h.condition === "clear-night" || this._isNight(d), false)}</div>
+                  <div class="ht">${fmt(h.temperature, 0)}°</div>
+                  <div class="hp">${rain}</div>
+                </div>`;
+              })
+              .join("")}
+          </div>
+        </div>`;
+    }
+
+    /* ---------- giornaliere */
+    let dailyHtml = "";
+    if (this._has("daily") && daily.length) {
+      const lows = daily.map((d) => d.templow).filter((v) => v != null);
+      const highs = daily.map((d) => d.temperature).filter((v) => v != null);
+      const gmin = Math.min(...lows, ...highs);
+      const gmax = Math.max(...lows, ...highs);
+      const span = Math.max(gmax - gmin, 1);
+      dailyHtml = `
+        <div class="section">
+          <div class="sec-title"><span><ha-icon icon="mdi:calendar-week"></ha-icon> Prossimi giorni</span></div>
+          <div class="days">
+            ${daily
+              .map((d) => {
+                const lo = d.templow ?? d.temperature;
+                const hi = d.temperature;
+                const left = ((lo - gmin) / span) * 100;
+                const width = Math.max(((hi - lo) / span) * 100, 4);
+                const rain = [];
+                if (d.precipitation_probability) rain.push(`${fmt(d.precipitation_probability, 0)}%`);
+                if (d.precipitation) rain.push(`${fmt(d.precipitation, 1)} mm`);
+                return `<div class="day">
+                  <div class="dn">${dayLabel(d.datetime)}</div>
+                  <div class="di">${iconSvg(d.condition, false, false)}</div>
+                  <div class="dr">${rain.length ? `<ha-icon icon="mdi:water"></ha-icon>${rain.join(" · ")}` : ""}</div>
+                  <div class="dlo">${fmt(lo, 0)}°</div>
+                  <div class="bar"><span style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></span></div>
+                  <div class="dhi">${fmt(hi, 0)}°</div>
+                </div>`;
+              })
+              .join("")}
+          </div>
+        </div>`;
+    }
+
+    const attribution = a.attribution ? `<div class="attr">${esc(a.attribution)}</div>` : "";
+
+    // Struttura: uno slot per sezione, nell'ordine scelto. Le parti dinamiche si ridisegnano,
+    // il radar resta (animazione continua) finché l'ordine non cambia.
+    const order = resolveSections(this._config);
+    const orderSig = order.join(",");
+    if (!this._skeleton || !this.shadowRoot.contains(this._skeleton) || this._orderSig !== orderSig) {
+      this.shadowRoot.innerHTML = `<style>${CSS}</style>${SVG_DEFS}
+        <ha-card>${order.map((sec) => `<div class="slot s-${sec}"></div>`).join("")}<div class="p-attr"></div></ha-card>`;
+      this._skeleton = this.shadowRoot.querySelector("ha-card");
+      this._orderSig = orderSig;
+      const onToggle = (e) => {
+        const title = e.target.closest(".sec-title");
+        if (!title || e.target.closest("a, button, input")) return;
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        const slot = title.closest(".slot");
+        const sec = slot && [...slot.classList].find((c) => c.startsWith("s-"))?.slice(2);
+        if (sec) this._toggleSection(sec);
+      };
+      this._skeleton.addEventListener("click", onToggle);
+      this._skeleton.addEventListener("keydown", onToggle);
+      if (this._radar) {
+        this._radar.destroy();
+        this._radar = null;
+      }
+    }
+    const card = this._skeleton;
+    card.classList.toggle("noanim", !anim);
+    const html = { current: header, alert: alertHtml, nowcast: nowcastHtml, tomorrow: tomorrowHtml, hourly, daily: dailyHtml, air: airHtml, station };
+    for (const sec of order) {
+      if (sec === "radar") continue;
+      card.querySelector(`.s-${sec}`).innerHTML = html[sec] || "";
+    }
+    card.querySelector(".p-attr").innerHTML = attribution;
+    this._updateRadar(a);
+    this._applyCollapse();
+
+    card.querySelectorAll(".clickable").forEach((el) =>
+      el.addEventListener("click", () => this._moreInfo(el.dataset.entity))
+    );
+  }
+
+  _updateRadar(attrs) {
+    const slot = this._skeleton.querySelector(".s-radar");
+    if (!slot || !this._has("radar")) {
+      if (this._radar) {
+        this._radar.destroy();
+        this._radar = null;
+      }
+      if (slot) slot.innerHTML = "";
+      return;
+    }
+    if (!this._radar) {
+      this._radar = new RadarView(this);
+      slot.innerHTML = "";
+      slot.appendChild(this._radar.el);
+    }
+    const lat = Number(attrs.latitude ?? this._hass.config?.latitude);
+    const lon = Number(attrs.longitude ?? this._hass.config?.longitude);
+    if (isNaN(lat) || isNaN(lon)) return;
+    this._radar.setHass(this._hass, this._config.radar_map);
+    this._radar.configure({
+      lat,
+      lon,
+      zoom: Number(this._config.radar_zoom) || 8,
+      product: this._config.radar_product || "SRI",
+      frames: Number(this._config.radar_frames) || 12,
+      height: Number(this._config.radar_height) || 240,
+      dark: !!this._hass.themes?.darkMode,
+    });
+  }
+
+  _chip(icon, value, title, rotate = null) {
+    const style = rotate != null ? ` style="transform:rotate(${rotate}deg)"` : "";
+    return `<div class="chip" title="${esc(title)}"><ha-icon icon="${icon}"${style}></ha-icon><span>${value}</span></div>`;
+  }
+}
+
+/* ------------------------------------------------------------------ CSS */
+
+const CSS = `
+:host { display:block; }
+ha-card { overflow:hidden; }
+.warn { padding:16px; color: var(--error-color); }
+.clickable { cursor:pointer; }
+.hero {
+  position:relative; padding:18px 18px 14px; color:#fff;
+  background: linear-gradient(160deg, var(--c1), var(--c2));
+  text-shadow: 0 1px 2px rgba(0,0,0,.25);
+}
+.hero-top { display:flex; justify-content:space-between; align-items:flex-start; }
+.name { font-size:1.15em; font-weight:600; letter-spacing:.2px; }
+.cond { opacity:.9; margin-top:2px; }
+.big-icon { width:96px; height:96px; margin:-10px -6px -18px 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,.18)); }
+.big-icon svg { width:100%; height:100%; }
+.hero-temp { display:flex; align-items:flex-end; gap:14px; margin-top:4px; }
+.temp { font-size:4em; font-weight:300; line-height:1; }
+.temp span { font-size:.38em; vertical-align:top; margin-left:2px; opacity:.85; }
+.temp-side { padding-bottom:8px; font-size:.95em; opacity:.95; display:flex; flex-direction:column; gap:3px; }
+.minmax { display:flex; gap:10px; font-weight:500; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
+.chip {
+  display:flex; align-items:center; gap:5px; padding:4px 10px 4px 7px; border-radius:999px;
+  background: rgba(255,255,255,.18); backdrop-filter: blur(4px); font-size:.85em; white-space:nowrap;
+}
+.chip ha-icon { --mdc-icon-size:16px; transition: transform .6s; }
+.section { padding:12px 16px 4px; }
+.section + .section { border-top:1px solid var(--divider-color); }
+.sec-title {
+  display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;
+  font-weight:500; color: var(--primary-text-color); margin-bottom:10px;
+}
+.sec-title ha-icon { --mdc-icon-size:18px; color: var(--state-icon-color, var(--primary-color)); vertical-align:-3px; margin-right:2px; }
+.muted, .note { color: var(--secondary-text-color); font-size:.85em; font-weight:400; }
+.note { margin:-2px 0 8px; }
+.tiles { display:grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin-bottom:8px; }
+.tile {
+  border-radius:12px; padding:10px; background: var(--secondary-background-color, rgba(127,127,127,.08));
+  display:flex; flex-direction:column; gap:2px; transition: transform .15s;
+}
+.tile:hover { transform: translateY(-1px); }
+.tile ha-icon { --mdc-icon-size:20px; color: var(--state-icon-color, var(--primary-color)); }
+.tv { font-size:1.25em; font-weight:600; color: var(--primary-text-color); }
+.tv small { font-size:.6em; font-weight:400; margin-left:2px; color: var(--secondary-text-color); }
+.tv .dir { font-size:.6em; font-weight:500; color: var(--secondary-text-color); }
+.tl { font-size:.78em; color: var(--secondary-text-color); }
+.hours { display:flex; gap:4px; overflow-x:auto; padding-bottom:10px; scrollbar-width:thin; }
+.hour { flex:0 0 52px; text-align:center; border-radius:12px; padding:6px 0; }
+.hour:first-child { background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.hh { font-size:.8em; color: var(--secondary-text-color); }
+.hi { width:36px; height:36px; margin:2px auto; }
+.hi svg, .di svg { width:100%; height:100%; }
+.ht { font-weight:600; color: var(--primary-text-color); }
+.hp { font-size:.72em; color:#3b8fe0; min-height:1.1em; }
+.days { display:flex; flex-direction:column; margin-bottom:8px; }
+.day {
+  display:grid; grid-template-columns: 74px 34px 1fr 32px minmax(60px, 1.2fr) 32px; align-items:center; gap:6px;
+  padding:4px 0; color: var(--primary-text-color);
+}
+.dn { font-weight:500; }
+.di { width:32px; height:32px; }
+.dr { font-size:.78em; color:#3b8fe0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dr ha-icon { --mdc-icon-size:13px; vertical-align:-2px; }
+.dlo { text-align:right; color: var(--secondary-text-color); }
+.dhi { font-weight:600; }
+.bar { position:relative; height:6px; border-radius:3px; background: var(--divider-color, rgba(127,127,127,.2)); }
+.bar span { position:absolute; top:0; bottom:0; border-radius:3px; background: linear-gradient(90deg, #4fa3ff, #ffc23d, #ff7a2f); }
+.attr { padding:2px 16px 12px; font-size:.7em; color: var(--secondary-text-color); }
+
+/* radar */
+/* allerta */
+.alert-sec.warn { background: color-mix(in srgb, var(--ac) 14%, transparent); }
+.alert-sec .sec-title > span:first-child ha-icon { color: var(--ac); }
+.apills { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+.apill { display:flex; align-items:center; gap:8px; padding:6px 12px 6px 8px; border-radius:12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.adot { width:14px; height:14px; border-radius:50%; background: var(--ac); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 30%, transparent); }
+.apl { font-size:.72em; color: var(--secondary-text-color); }
+.apv { font-weight:600; color: var(--primary-text-color); }
+.aissues { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.aiss { font-size:.8em; padding:3px 8px; border-radius:999px; border-left:4px solid var(--ac); background: var(--secondary-background-color, rgba(127,127,127,.08)); color: var(--primary-text-color); }
+.aeff { font-size:.85em; color: var(--primary-text-color); margin-bottom:6px; }
+.alert-sec .note a { color: var(--primary-color); }
+.alert-sec .note { margin-bottom:10px; }
+/* pioggia in arrivo */
+.now-sec.wet .sec-title > span:first-child { color:#3b8fe0; }
+.nbars { display:flex; align-items:flex-end; gap:4px; height:70px; margin-bottom:22px; }
+.nbar { position:relative; flex:1; height:100%; display:flex; align-items:flex-end; border-radius:6px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.nfill { width:100%; border-radius:6px; background: linear-gradient(180deg, #5db0ff, #1e6bd6); transition: height .4s; }
+.nlab { position:absolute; bottom:-18px; left:0; right:0; text-align:center; font-size:.68em; color: var(--secondary-text-color); }
+/* qualità aria */
+.aqbar { position:relative; margin:2px 0 26px; }
+.aqscale { height:8px; border-radius:4px; }
+.aqmark { position:absolute; top:-4px; width:4px; height:16px; margin-left:-2px; border-radius:2px; background: var(--primary-text-color); box-shadow:0 0 0 2px var(--card-background-color, #fff); }
+.aqlabels { position:absolute; top:12px; left:0; right:0; display:flex; justify-content:space-between; font-size:.68em; color: var(--secondary-text-color); }
+
+/* previsione per domani */
+.tom { display:flex; gap:12px; align-items:flex-start; margin-bottom:12px; }
+.tom-ic { flex:0 0 56px; width:56px; height:56px; }
+.tom-ic svg { width:100%; height:100%; }
+.tom-temp { display:flex; align-items:baseline; gap:4px; margin-bottom:4px; color: var(--primary-text-color); }
+.tom-temp .tlo { color: var(--secondary-text-color); font-size:1.05em; }
+.tom-temp .tsep { color: var(--secondary-text-color); }
+.tom-temp .thi { font-weight:600; font-size:1.25em; }
+.tom-temp .train { margin-left:10px; font-size:.85em; color:#3b8fe0; }
+.tom-temp .train ha-icon { --mdc-icon-size:14px; vertical-align:-2px; }
+.tom-text { line-height:1.45; color: var(--primary-text-color); font-size:.95em; }
+
+/* tendine */
+.slot .sec-title[role=button] { cursor:pointer; user-select:none; border-radius:8px; }
+.slot .sec-title[role=button]:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+.sec-title .chev { --mdc-icon-size:22px; margin-left:auto; color: var(--secondary-text-color); transition: transform .25s; }
+.sec-title > span + .chev { margin-left:4px; }
+.slot.collapsed .chev { transform: rotate(180deg); }
+/* freccia sulla riga del titolo, testo secondario sotto (tranne il radar, che ha l'orario a destra) */
+.slot:not(.s-radar) .sec-title > span:first-child { order:1; }
+.slot:not(.s-radar) .sec-title .chev { order:2; }
+.slot:not(.s-radar) .sec-title .muted { order:3; flex-basis:100%; margin-top:-6px; }
+.slot.collapsed .section { padding-bottom:2px; }
+.slot.collapsed .section > :not(.sec-title) { display:none; }
+.slot:not(.collapsed) .section > :not(.sec-title) { animation: mp-open .25s ease-out; }
+@keyframes mp-open { from { opacity:0; transform: translateY(-6px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .slot .section > * { animation:none !important; } .sec-title .chev { transition:none; } }
+
+/* separatore tra sezioni, qualunque sia l'ordine */
+.slot:empty { display:none; }
+.slot ~ .slot > .section:first-child { border-top:1px solid var(--divider-color); }
+.slot:first-child > .section:first-child { border-top:none; }
+.rmap {
+  position:relative; overflow:hidden; border-radius:12px; background:#1f2328;
+  isolation:isolate; touch-action:pan-y;
+}
+.rbase img, .rframe img, .rlabels-map img { position:absolute; width:257px; height:257px; max-width:none; user-select:none; pointer-events:none; }
+.rlabels-map { position:absolute; inset:0; z-index:1; pointer-events:none; }
+/* mappa OSM di HA resa scura come la mappa integrata di HA */
+.rbase.ha img { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9) saturate(.6); }
+.rframe { position:absolute; inset:0; opacity:0; transition: opacity .25s; mix-blend-mode: lighten; filter: saturate(1.5) brightness(1.15); }
+.rframe.on { opacity:1; }
+.rframe img { image-rendering:auto; }
+.rpin { position:absolute; left:50%; top:50%; width:0; height:0; z-index:2; }
+.rpin span {
+  position:absolute; left:-6px; top:-6px; width:12px; height:12px; border-radius:50%;
+  background:#ff3b30; border:2px solid #fff; box-shadow:0 0 0 0 rgba(255,59,48,.6); animation: mp-pulse 2s infinite;
+}
+.rlink {
+  position:absolute; right:8px; top:8px; z-index:3; width:30px; height:30px; border-radius:8px;
+  display:flex; align-items:center; justify-content:center; background: rgba(0,0,0,.45); color:#fff;
+}
+.rlink ha-icon { --mdc-icon-size:16px; }
+.rmsg { position:absolute; left:0; right:0; bottom:8px; text-align:center; font-size:.8em; color:#fff; text-shadow:0 1px 2px #000; }
+.rbar { display:flex; align-items:center; gap:8px; margin:8px 0 2px; }
+.rplay {
+  flex:0 0 auto; width:32px; height:32px; border-radius:50%; border:none; cursor:pointer;
+  background: var(--primary-color); color: var(--text-primary-color, #fff); display:flex; align-items:center; justify-content:center;
+}
+.rplay ha-icon { --mdc-icon-size:18px; }
+.rslider { flex:1 1 auto; min-width:60px; accent-color: var(--primary-color); }
+.rlegend { font-size:.7em; color: var(--secondary-text-color); margin:2px 0 4px; }
+.rgrad { height:6px; border-radius:3px; }
+.rlabels { display:flex; justify-content:space-between; margin-top:2px; }
+.rsrc { font-size:.7em; margin:2px 0 10px; }
+@keyframes mp-pulse { 0% { box-shadow:0 0 0 0 rgba(255,59,48,.6); } 70% { box-shadow:0 0 0 10px rgba(255,59,48,0); } 100% { box-shadow:0 0 0 0 rgba(255,59,48,0); } }
+
+/* animazioni */
+.wx .spin { animation: mp-spin 18s linear infinite; }
+.wx .drift { animation: mp-drift 6s ease-in-out infinite; }
+.wx .drift.slow { animation-duration: 9s; }
+.wx .drop { animation: mp-drop 1.1s linear infinite; }
+.wx .flake { animation: mp-flake 2.4s linear infinite; }
+.wx .bolt { animation: mp-bolt 3s steps(1) infinite; }
+.wx .twinkle { animation: mp-twinkle 3s ease-in-out infinite; }
+.wx .fogl { animation: mp-drift 5s ease-in-out infinite; }
+.wx.still *, .noanim .wx * { animation: none !important; }
+@keyframes mp-spin { to { transform: rotate(360deg); } }
+@keyframes mp-drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+@keyframes mp-drop { 0% { transform: translateY(-6px); opacity:0; } 30% { opacity:1; } 100% { transform: translateY(8px); opacity:0; } }
+@keyframes mp-flake { 0% { transform: translateY(-8px); opacity:0; } 30% { opacity:1; } 100% { transform: translateY(6px); opacity:0; } }
+@keyframes mp-bolt { 0%,100% { opacity:1; } 45% { opacity:.2; } 50% { opacity:1; } 55% { opacity:.3; } }
+@keyframes mp-twinkle { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+.wx .drift { transform-box: fill-box; }
+@media (prefers-reduced-motion: reduce) { .wx * { animation:none !important; } }
+@media (max-width: 420px) {
+  .day { grid-template-columns: 62px 30px 0 28px 1fr 28px; }
+  .dr { display:none; }
+}
+`;
+
+/* ------------------------------------------------------------------ editor */
+
+class MeteoPiemonteCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = { ...config };
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (this._form) this._form.hass = hass;
+    else this._render();
+  }
+
+  _render() {
+    if (!this._hass || !this._config) return;
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (s) =>
+        ({
+          entity: "Entità meteo",
+          name: "Nome (opzionale)",
+          sections: "Sezioni e ordine (trascina per riordinare, togli per nascondere)",
+          collapsed: "Sezioni chiuse a tendina all'apertura",
+          hours: "Ore da mostrare",
+          animated: "Icone animate",
+          radar_product: "Prodotto radar",
+          radar_zoom: "Zoom radar",
+          radar_frames: "Fotogrammi animazione (5 min ciascuno)",
+          radar_height: "Altezza mappa radar (px)",
+          radar_map: "Mappa di base",
+        })[s.name] || s.name;
+      this._form.addEventListener("value-changed", (ev) => {
+        this._config = ev.detail.value;
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
+      });
+      this.appendChild(this._form);
+    }
+    this._form.hass = this._hass;
+    this._form.schema = [
+      { name: "entity", required: true, selector: { entity: { domain: "weather" } } },
+      { name: "name", selector: { text: {} } },
+      {
+        name: "sections",
+        selector: {
+          select: {
+            multiple: true,
+            reorder: true,
+            mode: "list",
+            options: SECTIONS.map((v) => ({ value: v, label: SECTION_LABELS[v] })),
+          },
+        },
+      },
+      {
+        name: "collapsed",
+        selector: {
+          select: {
+            multiple: true,
+            mode: "list",
+            options: COLLAPSIBLE.map((v) => ({ value: v, label: SECTION_LABELS[v] })),
+          },
+        },
+      },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "hours", selector: { number: { min: 6, max: 72, step: 1, mode: "box" } } },
+          { name: "animated", selector: { boolean: {} } },
+        ],
+      },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          {
+            name: "radar_product",
+            selector: {
+              select: {
+                mode: "dropdown",
+                options: [
+                  { value: "SRI", label: "Intensità pioggia al suolo (SRI)" },
+                  { value: "VMI", label: "Riflettività massima (VMI)" },
+                ],
+              },
+            },
+          },
+          { name: "radar_zoom", selector: { number: { min: 7, max: 10, step: 1, mode: "slider" } } },
+          { name: "radar_frames", selector: { number: { min: 1, max: 36, step: 1, mode: "box" } } },
+          { name: "radar_height", selector: { number: { min: 150, max: 500, step: 10, mode: "box" } } },
+        ],
+      },
+      {
+        name: "radar_map",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "auto", label: "Mappa di Home Assistant (OSM, nomi in italiano) – se non disponibile Esri" },
+              { value: "esri", label: "Esri grigio scuro" },
+            ],
+          },
+        },
+      },
+    ];
+    // le vecchie opzioni show_xxx vengono convertite nell'elenco sezioni
+    const cfg = { ...this._config };
+    if (!Array.isArray(cfg.sections)) cfg.sections = resolveSections(cfg);
+    for (const f of Object.values(LEGACY_FLAGS)) delete cfg[f];
+    this._form.data = {
+      hours: 24,
+      animated: true,
+      radar_product: "SRI",
+      radar_zoom: 8,
+      radar_frames: 12,
+      radar_height: 240,
+      radar_map: "auto",
+      ...cfg,
+    };
+  }
+}
+
+if (!customElements.get("meteo-piemonte-card")) customElements.define("meteo-piemonte-card", MeteoPiemonteCard);
+if (!customElements.get("meteo-piemonte-card-editor")) customElements.define("meteo-piemonte-card-editor", MeteoPiemonteCardEditor);
+
+window.customCards = window.customCards || [];
+if (!window.customCards.find((c) => c.type === "meteo-piemonte-card")) {
+  window.customCards.push({
+    type: "meteo-piemonte-card",
+    name: "Meteo Piemonte",
+    description: "Meteo attuale, misure stazione ARPA, previsioni orarie e a 7 giorni (ICON-2I).",
+    preview: true,
+    documentationURL: "https://github.com/ichnusa82/meteo_piemonte",
+  });
+}
+
+console.info(`%c METEO-PIEMONTE-CARD %c v${CARD_VERSION} `, "color:#fff;background:#1f6fd1;font-weight:700", "color:#1f6fd1;background:#eaf3fd");

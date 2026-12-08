@@ -1,0 +1,73 @@
+blueprint:
+  name: Meteo Piemonte – notifica allerta meteo ARPA
+  description: >-
+    Esegue le azioni scelte (es. un messaggio Telegram) quando il livello di allerta
+    meteoidrologica ARPA Piemonte della tua zona cambia. Nelle azioni puoi usare le
+    variabili {{ livello }}, {{ livello_precedente }}, {{ zona }}, {{ nome_zona }},
+    {{ dettaglio }} (fenomeni non verdi), {{ effetti }}, {{ bollettino }} e {{ link }}.
+  domain: automation
+  source_url: https://github.com/ichnusa82/meteo_piemonte/blob/main/blueprints/automation/meteo_piemonte/allerta_meteo.yaml
+  input:
+    sensore_allerta:
+      name: Sensore allerta
+      description: Il sensore "Allerta meteo" (o "Allerta domani") di Meteo Piemonte
+      selector:
+        entity:
+          filter:
+            - integration: meteo_piemonte
+              domain: sensor
+    livello_minimo:
+      name: Livello minimo da notificare
+      description: Notifica solo da questo livello in su; il ritorno al verde viene notificato se l'allerta precedente era stata segnalata
+      default: gialla
+      selector:
+        select:
+          options:
+            - label: Gialla
+              value: gialla
+            - label: Arancione
+              value: arancione
+            - label: Rossa
+              value: rossa
+    azioni:
+      name: Azioni
+      description: Cosa fare quando cambia l'allerta (es. telegram_bot.send_message, notify...)
+      selector:
+        action: {}
+
+mode: queued
+max: 5
+
+trigger:
+  - platform: state
+    entity_id: !input sensore_allerta
+
+variables:
+  livelli: ["non_valutato", "verde", "gialla", "arancione", "rossa"]
+  minimo: !input livello_minimo
+  livello: "{{ trigger.to_state.state }}"
+  livello_precedente: "{{ trigger.from_state.state if trigger.from_state else 'sconosciuto' }}"
+  zona: "{{ state_attr(trigger.entity_id, 'zona') }}"
+  nome_zona: "{{ state_attr(trigger.entity_id, 'nome_zona') or '' }}"
+  bollettino: "{{ state_attr(trigger.entity_id, 'bollettino') }}"
+  link: "{{ state_attr(trigger.entity_id, 'link') }}"
+  effetti: "{{ state_attr(trigger.entity_id, 'effetti') or '' }}"
+  dettaglio: >-
+    {% set ns = namespace(r=[]) %}
+    {% for k, v in trigger.to_state.attributes.items() if v in ['gialla', 'arancione', 'rossa'] %}
+      {% set ns.r = ns.r + [k | replace('_', ' ') ~ ': ' ~ v] %}
+    {% endfor %}
+    {{ ns.r | join(', ') }}
+
+condition:
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.from_state.state not in ['unavailable', 'unknown']
+         and livello not in ['unavailable', 'unknown']
+         and livello != livello_precedente
+         and (livello in livelli and livelli.index(livello) >= livelli.index(minimo)
+              or (livello == 'verde' and livello_precedente in livelli
+                  and livelli.index(livello_precedente) >= livelli.index(minimo))) }}
+
+action: !input azioni

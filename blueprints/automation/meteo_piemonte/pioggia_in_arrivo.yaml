@@ -1,0 +1,49 @@
+blueprint:
+  name: Meteo Piemonte – avviso pioggia in arrivo
+  description: >-
+    Esegue le azioni scelte quando è prevista pioggia (o neve) entro un'ora.
+    Nelle azioni puoi usare {{ minuti }}, {{ mm }} e {{ tipo }} ("pioggia" o "neve").
+  domain: automation
+  source_url: https://github.com/ichnusa82/meteo_piemonte/blob/main/blueprints/automation/meteo_piemonte/pioggia_in_arrivo.yaml
+  input:
+    sensore_pioggia:
+      name: Sensore "Pioggia in arrivo"
+      selector:
+        entity:
+          filter:
+            - integration: meteo_piemonte
+              domain: binary_sensor
+    pausa:
+      name: Intervallo minimo tra due avvisi
+      default: 120
+      selector:
+        number:
+          min: 15
+          max: 720
+          unit_of_measurement: min
+    azioni:
+      name: Azioni
+      selector:
+        action: {}
+
+mode: single
+
+trigger:
+  - platform: state
+    entity_id: !input sensore_pioggia
+    from: "off"
+    to: "on"
+
+variables:
+  pausa: !input pausa
+  minuti: "{{ state_attr(trigger.entity_id, 'minuti_all_inizio') }}"
+  mm: "{{ state_attr(trigger.entity_id, 'mm_prossima_ora') }}"
+  tipo: "{{ 'neve' if state_attr(trigger.entity_id, 'neve') else 'pioggia' }}"
+
+condition:
+  - condition: template
+    value_template: >-
+      {{ this.attributes.last_triggered is none
+         or (now() - this.attributes.last_triggered).total_seconds() > pausa * 60 }}
+
+action: !input azioni

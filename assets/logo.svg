@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 712 256" width="712" height="256">
+<svg x="0" y="0" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f6fd1"/>
+      <stop offset="1" stop-color="#6cc0f5"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.45" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#fff0a0"/>
+      <stop offset="1" stop-color="#ffb21e"/>
+    </radialGradient>
+    <linearGradient id="mnt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#456a96"/>
+      <stop offset="1" stop-color="#243a58"/>
+    </linearGradient>
+    <linearGradient id="mnt2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6f8fb8"/>
+      <stop offset="1" stop-color="#4a6a92"/>
+    </linearGradient>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d9e6f4"/>
+    </linearGradient>
+    <clipPath id="r"><rect width="256" height="256" rx="56"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <!-- sole -->
+    <g transform="translate(88 70)">
+      <g stroke="#ffd24d" stroke-width="8" stroke-linecap="round">
+        <line x1="0" y1="-48" x2="0" y2="-38"/><line x1="0" y1="38" x2="0" y2="48"/>
+        <line x1="-48" y1="0" x2="-38" y2="0"/><line x1="38" y1="0" x2="48" y2="0"/>
+        <line x1="-34" y1="-34" x2="-27" y2="-27"/><line x1="27" y1="27" x2="34" y2="34"/>
+        <line x1="-34" y1="34" x2="-27" y2="27"/><line x1="27" y1="-27" x2="34" y2="-34"/>
+      </g>
+      <circle r="28" fill="url(#sun)"/>
+    </g>
+    <!-- nuvola -->
+    <path d="M112 128 h88 a24 24 0 0 0 0-48 a34 34 0 0 0-64-8 a27 27 0 0 0-24 56 z" fill="url(#cloud)"/>
+    <!-- Alpi: catena lontana -->
+    <path d="M-10 200 L30 160 L58 176 L96 138 L128 170 L160 150 L200 172 L232 148 L266 176 L266 220 L-10 220 Z" fill="url(#mnt2)"/>
+    <!-- Alpi: Monviso e vicine -->
+    <path d="M-10 212 L44 156 L70 178 L118 112 L164 176 L190 158 L266 212 Z" fill="url(#mnt)"/>
+    <path d="M118 112 L102 134 L112 131 L119 140 L127 130 L135 136 Z" fill="#ffffff"/>
+    <path d="M44 156 L34 167 L42 165 L48 171 L54 164 Z" fill="#ffffff"/>
+    <path d="M190 158 L181 168 L188 166 L194 172 L199 165 Z" fill="#ffffff"/>
+    <!-- colline -->
+    <path d="M-10 214 Q60 184 128 204 T266 196 L266 266 L-10 266 Z" fill="#4caf50"/>
+    <path d="M-10 236 Q80 210 160 228 T266 224 L266 266 L-10 266 Z" fill="#2e8b3e"/>
+  </g>
+</svg>
+<text x="288" y="118" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-weight="bold" font-size="76" fill="#1f6fd1">Meteo</text>
+<text x="288" y="206" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-weight="bold" font-size="76" fill="#2e8b3e">Piemonte</text>
+</svg>
