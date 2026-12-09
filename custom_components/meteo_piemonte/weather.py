@@ -26,7 +26,7 @@ from . import MeteoPiemonteConfigEntry
 from .const import ARPA_FRESH, ATTRIBUTION, CONF_LATITUDE, CONF_LONGITUDE, TIMEZONE
 from .coordinator import ForecastCoordinator, MeteoPiemonteData
 from .entity import device_info
-from .parser import StationReading, local_condition, wmo_condition
+from .parser import StationReading, hourly_at, local_condition, snow_line, wmo_condition
 
 
 async def async_setup_entry(
@@ -159,6 +159,15 @@ class MeteoPiemonteWeather(CoordinatorEntity[ForecastCoordinator], WeatherEntity
         val = self._fresh(self._reading(wind=True), "wind_direction")
         return val if val is not None else self._current.get("wind_direction_10m")
 
+    def _hour_value(self, key: str) -> Any:
+        hourly = (self.coordinator.data or {}).get("hourly") or {}
+        hour = dt_util.now(dt_util.get_time_zone(TIMEZONE)).strftime("%Y-%m-%dT%H:00")
+        return hourly_at(hourly, key, hour)
+
+    @property
+    def uv_index(self) -> float | None:
+        return self._hour_value("uv_index")
+
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data or {}
@@ -170,6 +179,13 @@ class MeteoPiemonteWeather(CoordinatorEntity[ForecastCoordinator], WeatherEntity
         }
         if self._data.station:
             attrs["stazione_arpa"] = self._data.station.name.title()
+        freezing = self._hour_value("freezing_level_height")
+        if freezing is not None:
+            attrs["zero_termico"] = round(freezing)
+            attrs["quota_neve"] = snow_line(freezing)
+        daily = data.get("daily") or {}
+        if daily.get("uv_index_max"):
+            attrs["uv_max_oggi"] = daily["uv_index_max"][0]
         return attrs
 
     # --------------------------------------------------------------- previsioni
@@ -192,6 +208,7 @@ class MeteoPiemonteWeather(CoordinatorEntity[ForecastCoordinator], WeatherEntity
                     native_wind_speed=_at(daily, "wind_speed_10m_max", idx),
                     native_wind_gust_speed=_at(daily, "wind_gusts_10m_max", idx),
                     wind_bearing=_at(daily, "wind_direction_10m_dominant", idx),
+                    uv_index=_at(daily, "uv_index_max", idx),
                 )
             )
         return out
@@ -222,6 +239,7 @@ class MeteoPiemonteWeather(CoordinatorEntity[ForecastCoordinator], WeatherEntity
                     native_wind_speed=_at(hourly, "wind_speed_10m", idx),
                     native_wind_gust_speed=_at(hourly, "wind_gusts_10m", idx),
                     wind_bearing=_at(hourly, "wind_direction_10m", idx),
+                    uv_index=_at(hourly, "uv_index", idx),
                 )
             )
         return out

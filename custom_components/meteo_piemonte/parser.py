@@ -744,3 +744,108 @@ def describe_day(
         short += f", {('neve' if any(p['snow'] for p in wet) else 'pioggia')} {_join_parts([p['part'] for p in wet])}"
     short += f", {tmin:.0f}/{tmax:.0f} °C"
     return {"summary": short[:250], "text": " ".join(sentences), "parts": parts, "min": tmin, "max": tmax, "rain_mm": total}
+
+
+# --------------------------------------------------------------------------
+# Indice UV, zero termico e quota neve, pollini
+# --------------------------------------------------------------------------
+
+UV_CATEGORIES = (
+    (3, "basso"),
+    (6, "moderato"),
+    (8, "alto"),
+    (11, "molto_alto"),
+    (float("inf"), "estremo"),
+)
+
+
+def uv_category(value: float | None) -> str | None:
+    """Fascia di rischio dell'indice UV (scala OMS)."""
+    if value is None:
+        return None
+    for limit, name in UV_CATEGORIES:
+        if value < limit:
+            return name
+    return None
+
+
+# differenza tipica tra zero termico e limite delle nevicate
+SNOW_LINE_OFFSET_M = 300
+
+
+def snow_line(freezing_level: float | None) -> int | None:
+    """Stima della quota neve: zero termico meno ~300 m, arrotondata a 50 m."""
+    if freezing_level is None:
+        return None
+    return max(0, int(round((freezing_level - SNOW_LINE_OFFSET_M) / 50.0)) * 50)
+
+
+def hourly_at(hourly: dict[str, Any] | None, key: str, hour: str) -> Any:
+    """Valore orario per l'ora 'AAAA-MM-GGTHH:00' (ora locale di Open-Meteo)."""
+    if not hourly:
+        return None
+    times = hourly.get("time") or []
+    values = hourly.get(key) or []
+    try:
+        idx = times.index(hour)
+    except ValueError:
+        return None
+    return values[idx] if idx < len(values) else None
+
+
+def daily_min(hourly: dict[str, Any] | None, key: str, day: str) -> float | None:
+    """Minimo orario di una variabile per il giorno 'AAAA-MM-GG'."""
+    if not hourly:
+        return None
+    vals = [
+        v for t, v in zip(hourly.get("time") or [], hourly.get(key) or [])
+        if v is not None and str(t).startswith(day)
+    ]
+    return min(vals) if vals else None
+
+
+# (variabile Open-Meteo, chiave, soglie basso/moderato/alto in granuli/m³)
+# Soglie indicative, come quelle usate dai bollettini pollinici europei.
+POLLEN_TYPES = (
+    ("grass_pollen", "grass", (20, 50, 200)),
+    ("birch_pollen", "birch", (10, 50, 100)),
+    ("alder_pollen", "alder", (10, 50, 100)),
+    ("olive_pollen", "olive", (20, 50, 200)),
+    ("mugwort_pollen", "mugwort", (10, 30, 50)),
+    ("ragweed_pollen", "ragweed", (5, 20, 50)),
+)
+POLLEN_LEVELS = ("assente", "basso", "moderato", "alto", "molto_alto")
+
+
+def pollen_level(value: float | None, thresholds: tuple[float, float, float]) -> str | None:
+    """Livello di concentrazione di un polline."""
+    if value is None:
+        return None
+    if value < 1:
+        return "assente"
+    low, mid, high = thresholds
+    if value < low:
+        return "basso"
+    if value < mid:
+        return "moderato"
+    if value < high:
+        return "alto"
+    return "molto_alto"
+
+
+def pollen_summary(current: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Livello complessivo (il più alto) e dettaglio per tipo. None se il dato manca del tutto."""
+    current = current or {}
+    detail: dict[str, Any] = {}
+    worst = None
+    for field, key, thr in POLLEN_TYPES:
+        value = current.get(field)
+        level = pollen_level(value, thr)
+        if level is None:
+            continue
+        detail[key] = {"valore": value, "livello": level}
+        if worst is None or POLLEN_LEVELS.index(level) > POLLEN_LEVELS.index(worst):
+            worst = level
+    if worst is None:
+        return None
+    return {"level": worst, "detail": detail}

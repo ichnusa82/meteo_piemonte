@@ -8,7 +8,7 @@
 <img src="custom_components/meteo_piemonte/brand/icon.png" width="96" align="right" alt="Meteo Piemonte">
 
 **Il meteo del Piemonte in Home Assistant, con i dati ufficiali.**
-Misure reali delle stazioni **Arpa Piemonte**, previsioni del modello italiano **ICON-2I**, **allerte meteo ARPA**, **pioggia in arrivo**, **qualità dell'aria** e **radar della Protezione Civile**, tutto in un'unica integrazione con la sua card.
+Misure reali delle stazioni **Arpa Piemonte**, previsioni del modello italiano **ICON-2I**, **allerte meteo ARPA**, **pioggia in arrivo**, **qualità dell'aria e pollini**, **indice UV**, **zero termico** e **radar della Protezione Civile**, tutto in un'unica integrazione con la sua card.
 
 Funziona in tutti i comuni del Piemonte. Non serve nessuna chiave API.
 
@@ -25,13 +25,16 @@ Funziona in tutti i comuni del Piemonte. Non serve nessuna chiave API.
 | | |
 |---|---|
 | 🌡️ **Stazioni ARPA** | temperatura, umidità, pioggia caduta, vento, neve e livello dei torrenti misurati dalla stazione più vicina |
-| 📅 **Previsioni** | oggi, prossime ore e 7 giorni con ICON-2I di ItaliaMeteo-ARPAE (griglia 2 km) |
+| 📅 **Previsioni** | oggi, prossime ore (con grafico) e 7 giorni con ICON-2I di ItaliaMeteo-ARPAE (griglia 2 km); tocca un giorno per vederne l'andamento |
 | 📝 **Previsione per domani** | un testo in italiano che descrive la giornata di domani, utile anche per le notifiche |
 | ⚠️ **Allerte meteo** | il bollettino ufficiale di allerta di Arpa Piemonte per la tua zona, con i fenomeni previsti |
 | 🌧️ **Pioggia in arrivo** | avviso e minuti mancanti alla pioggia, con la previsione a 15 minuti |
 | 🍃 **Qualità dell'aria** | indice europeo, PM10, PM2.5 e ozono (CAMS Copernicus) |
+| 🌼 **Pollini** | graminacee, betulla, ontano, olivo, artemisia e ambrosia, con livello da assenti a molto alti |
+| 🌬️ **Vento e UV** | bussola del vento con scala Beaufort, indice UV con fascia di rischio |
+| 🏔️ **Zero termico e quota neve** | quota dello zero termico e stima della quota neve, utili per valli e montagna |
 | 📡 **Radar** | radar nazionale della Protezione Civile animato, centrato sulla tua località |
-| 🃏 **Card inclusa** | card pronta con editor visuale, sezioni da riordinare e chiudere a tendina, tema chiaro e scuro |
+| 🃏 **Card inclusa** | card pronta con editor visuale, sezioni da riordinare e chiudere a tendina, sfondo animato (pioggia, neve, nebbia, temporale, stelle), tema chiaro e scuro |
 | 🔔 **Blueprint** | notifiche pronte per allerta meteo e pioggia in arrivo |
 
 ## Installazione
@@ -77,19 +80,26 @@ sections:              # ordine delle sezioni; togli una voce per nasconderla
   - nowcast            # pioggia in arrivo
   - tomorrow           # previsione per domani (testo)
   - hourly             # prossime ore
-  - daily              # prossimi giorni
+  - daily              # prossimi giorni (tocca un giorno per il dettaglio)
+  - wind               # vento, UV e zero termico
   - radar              # radar precipitazioni
   - air                # qualità dell'aria
   - station            # misure stazione ARPA
 collapsed:             # sezioni chiuse a tendina all'apertura (opzionale)
   - station
 hours: 24
-animated: true         # icone animate
+hourly_chart: true     # grafico temperatura e pioggia nelle prossime ore
+animated: true         # icone e sfondo animati
 ```
 
 - **Ordine**: nell'editor visuale trascini le sezioni nella lista "Sezioni e ordine"; se ne togli una non viene mostrata.
+- **Dettaglio del giorno**: in "Prossimi giorni" tocca un giorno per aprire il grafico a fasce di 3 ore, con vento massimo, raffiche e UV; toccalo di nuovo per chiuderlo.
+- **Sfondo animato**: pioggia, neve, nebbia, lampi, vento o stelle nell'intestazione, secondo il tempo attuale. Si spegne con `animated: false` e rispetta l'impostazione "riduci animazioni" del dispositivo.
+- **Grafico prossime ore**: linea della temperatura e barre della pioggia, che scorrono insieme alle icone. Con `hourly_chart: false` torni alla vista classica.
 - **Tendine**: tocca il titolo di una sezione per chiuderla o riaprirla. La card ricorda la scelta in quel browser.
 - Toccando un riquadro della stazione si apre il dettaglio del sensore.
+
+> Se avevi già scelto le sezioni nell'editor, le nuove (ad esempio **Vento, UV e zero termico**) non compaiono da sole: aggiungile dalla lista "Sezioni e ordine".
 
 ### Radar
 
@@ -118,8 +128,19 @@ Con Home Assistant 2026.9 o più recente la mappa sotto il radar è quella di HA
 | Allerta meteo, Allerta oggi, Allerta domani, Pericolo in corso | Bollettino di allerta Arpa Piemonte |
 | Pioggia in arrivo (binario), Minuti alla pioggia, Pioggia prevista prossima ora | Open-Meteo 15 minuti (ICON-D2, AROME) |
 | Indice e categoria qualità dell'aria, PM10, PM2.5, Ozono, NO₂ (disattivato) | CAMS Copernicus |
+| Pollini (livello complessivo) e pollini di graminacee, betulla, ontano, olivo, artemisia, ambrosia (granuli/m³) | CAMS Copernicus |
+| Indice UV (con massimo di oggi e domani) | Open-Meteo |
+| Zero termico e Quota neve (stima) | Open-Meteo |
 
 Ogni sensore ARPA ha gli attributi `stazione`, `codice_stazione`, `quota_m`, `distanza_km` e `ora_misura`.
+
+L'entità `weather` espone anche `uv_index` e gli attributi `zero_termico`, `quota_neve` e `uv_max_oggi`; le previsioni orarie e giornaliere includono l'indice UV.
+
+### Pollini, UV e quota neve
+
+- **Pollini**: concentrazioni previste da CAMS, disponibili solo nella stagione dei pollini (fuori stagione risultano assenti). I livelli (assenti, bassi, moderati, alti, molto alti) usano soglie indicative per ciascun tipo.
+- **Indice UV**: fasce OMS: basso (0–2), moderato (3–5), alto (6–7), molto alto (8–10), estremo (11+).
+- **Quota neve**: è una **stima**, calcolata come zero termico meno circa 300 m. La quota reale dipende dall'intensità delle precipitazioni e dall'aria nei bassi strati.
 
 ### Allerte meteo
 
@@ -163,7 +184,7 @@ Due blueprint pronti, da importare con un clic:
 
 - Fonte: Arpa Piemonte - [www.arpa.piemonte.it](https://www.arpa.piemonte.it): stazioni e bollettino di allerta (CC BY 4.0, [note legali](https://www.arpa.piemonte.it/note-legali))
 - [Open-Meteo](https://open-meteo.com) (CC BY 4.0, uso non commerciale gratuito) con il modello ICON-2I di ItaliaMeteo-ARPAE
-- CAMS European Air Quality Forecast (Copernicus)
+- CAMS European Air Quality Forecast (Copernicus): qualità dell'aria e pollini
 - Radar-DPC, Dipartimento della Protezione Civile ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it))
 - Mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors tramite Home Assistant, oppure Esri Dark Gray Canvas
 
@@ -174,6 +195,8 @@ Questa integrazione **non è ufficiale**: non è realizzata, approvata o sostenu
 Fonte: Arpa Piemonte - [www.arpa.piemonte.it](https://www.arpa.piemonte.it) (licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it)). I dati delle stazioni sono mostrati come pubblicati da ARPA. L'integrazione li **elabora**: li unisce alle previsioni del modello, ne ricava le condizioni attuali e i testi descrittivi, e indica il livello di allerta più alto della zona. Queste elaborazioni sono dell'autore, non di ARPA.
 
 Le informazioni di allerta sono una sintesi a scopo informativo. **Fa fede solo il bollettino ufficiale** di Arpa Piemonte, raggiungibile dal link presente nella card e negli attributi del sensore, e per le decisioni contano le indicazioni della Protezione Civile e del proprio Comune.
+
+Pollini, quota neve e indice UV sono previsioni di modello con valori indicativi: non sostituiscono i bollettini ufficiali né il parere del medico.
 
 I dati sono forniti "così come sono", senza garanzia di completezza, esattezza o continuità del servizio.
 

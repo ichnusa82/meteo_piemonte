@@ -115,13 +115,14 @@ CURRENT_VARS = (
 HOURLY_VARS = (
     "temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,"
     "precipitation_probability,precipitation,weather_code,cloud_cover,pressure_msl,"
-    "wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day"
+    "wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,uv_index,freezing_level_height"
 )
-AIR_VARS = "european_aqi,pm10,pm2_5,ozone,nitrogen_dioxide,sulphur_dioxide"
+POLLEN_VARS = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
+AIR_VARS = "european_aqi,pm10,pm2_5,ozone,nitrogen_dioxide,sulphur_dioxide," + POLLEN_VARS
 DAILY_VARS = (
     "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,"
     "precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,"
-    "wind_gusts_10m_max,sunrise,sunset"
+    "wind_gusts_10m_max,sunrise,sunset,uv_index_max"
 )
 
 
@@ -150,7 +151,7 @@ class OpenMeteoApi:
             "longitude": f"{lon:.4f}",
             "timezone": TIMEZONE,
             "current": AIR_VARS,
-            "hourly": "european_aqi,pm10,pm2_5,ozone,nitrogen_dioxide",
+            "hourly": "european_aqi,pm10,pm2_5,ozone,nitrogen_dioxide," + POLLEN_VARS,
             "forecast_days": 2,
         }
         data = await _get_json(self._session, AIR_QUALITY_URL, params)

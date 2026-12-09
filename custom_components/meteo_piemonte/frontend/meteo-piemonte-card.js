@@ -4,7 +4,7 @@
  *   type: custom:meteo-piemonte-card
  *   entity: weather.meteo_piemonte
  */
-const CARD_VERSION = "1.7.0";
+const CARD_VERSION = "1.9.0";
 
 const COND_IT = {
   "clear-night": "Sereno",
@@ -45,6 +45,32 @@ const BG = {
 
 const CARDINALS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const cardinal = (deg) => (deg == null || isNaN(deg) ? "" : CARDINALS[Math.round((deg % 360) / 22.5) % 16]);
+
+// Indice UV (scala OMS)
+const UV_LEVELS = [
+  [3, "Basso", "#3ea72d"],
+  [6, "Moderato", "#e8b400"],
+  [8, "Alto", "#f18b00"],
+  [11, "Molto alto", "#e53210"],
+  [Infinity, "Estremo", "#b567a4"],
+];
+const uvLevel = (v) => (v == null || isNaN(v) ? null : UV_LEVELS.find(([lim]) => Number(v) < lim));
+// Scala Beaufort (km/h) per descrivere il vento
+const BEAUFORT = [
+  [1, "Calma"], [6, "Bava di vento"], [12, "Brezza leggera"], [20, "Brezza tesa"], [29, "Vento moderato"],
+  [39, "Vento teso"], [50, "Vento fresco"], [62, "Vento forte"], [75, "Burrasca"], [89, "Burrasca forte"],
+  [103, "Tempesta"], [118, "Tempesta violenta"], [Infinity, "Uragano"],
+];
+const beaufort = (kmh) => (kmh == null || isNaN(kmh) ? "" : BEAUFORT.find(([lim]) => Number(kmh) < lim)[1]);
+// Pollini
+const POLLEN_NAMES = { grass: "Graminacee", birch: "Betulla", alder: "Ontano", olive: "Olivo", mugwort: "Artemisia", ragweed: "Ambrosia" };
+const POLLEN_LEVEL = {
+  assente: ["Assenti", "#9e9e9e"],
+  basso: ["Bassi", "#3ea72d"],
+  moderato: ["Moderati", "#e8b400"],
+  alto: ["Alti", "#f18b00"],
+  molto_alto: ["Molto alti", "#e53210"],
+};
 
 // Sensori dell'integrazione (translation_key -> ruolo)
 const STATION_KEYS = ["temperature", "humidity", "rain_1h", "rain_24h", "hydrometric_level", "snow_height", "wind_speed", "wind_gust", "wind_direction"];
@@ -172,13 +198,19 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 function fmt(v, dec = 0) {
   if (v == null || v === "" || isNaN(Number(v))) return "–";
-  return Number(v).toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const out = Number(v).toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  // evita "-0" per valori appena sotto zero
+  return /^-0([,.]0*)?$/.test(out) ? out.slice(1) : out;
 }
 
 function timeHM(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   return isNaN(d) ? "" : d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+}
+
+function fmtInt(v) {
+  return v == null || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("it-IT");
 }
 
 function sameDay(a, b) {
@@ -481,10 +513,64 @@ class RadarView {
   }
 }
 
+/* ------------------------------------------------------------------ sfondo animato */
+
+// numeri pseudo-casuali ripetibili: le particelle restano ferme tra un aggiornamento e l'altro
+function prand(seed) {
+  let x = Math.sin(seed * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+function heroFx(cond, night) {
+  const parts = [];
+  const rain = ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(cond);
+  const snow = ["snowy", "snowy-rainy"].includes(cond);
+  if (rain) {
+    const n = cond === "pouring" ? 70 : cond === "snowy-rainy" ? 22 : 42;
+    for (let i = 0; i < n; i++) {
+      const left = (prand(i + 1) * 104 - 2).toFixed(1);
+      const dur = (0.55 + prand(i + 50) * 0.45).toFixed(2);
+      const delay = (-prand(i + 99) * 2).toFixed(2);
+      const len = 10 + Math.round(prand(i + 7) * 12);
+      parts.push(`<i class="drop" style="left:${left}%;height:${len}px;animation-duration:${dur}s;animation-delay:${delay}s"></i>`);
+    }
+  }
+  if (snow) {
+    const n = cond === "snowy" ? 46 : 22;
+    for (let i = 0; i < n; i++) {
+      const left = (prand(i + 200) * 100).toFixed(1);
+      const size = (2 + prand(i + 300) * 4).toFixed(1);
+      const dur = (5 + prand(i + 400) * 6).toFixed(1);
+      const delay = (-prand(i + 500) * 10).toFixed(1);
+      parts.push(`<i class="flake" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s"></i>`);
+    }
+  }
+  if (cond === "fog") {
+    for (let i = 0; i < 3; i++) parts.push(`<i class="fogband fb${i}"></i>`);
+  }
+  if (cond === "lightning" || cond === "lightning-rainy") parts.push('<i class="flash"></i>');
+  if (cond === "clear-night" || (night && cond === "partlycloudy")) {
+    for (let i = 0; i < 24; i++) {
+      const left = (prand(i + 600) * 100).toFixed(1);
+      const top = (prand(i + 700) * 70).toFixed(1);
+      const delay = (-prand(i + 800) * 4).toFixed(1);
+      parts.push(`<i class="star" style="left:${left}%;top:${top}%;animation-delay:${delay}s"></i>`);
+    }
+  }
+  if (cond === "windy" || cond === "windy-variant") {
+    for (let i = 0; i < 6; i++) {
+      const top = (10 + prand(i + 900) * 70).toFixed(1);
+      const delay = (-prand(i + 950) * 3).toFixed(1);
+      parts.push(`<i class="gust" style="top:${top}%;animation-delay:${delay}s"></i>`);
+    }
+  }
+  return parts.length ? `<div class="fx" aria-hidden="true">${parts.join("")}</div>` : "";
+}
+
 /* ------------------------------------------------------------------ sezioni */
 
 // Sezioni disponibili, nell'ordine predefinito
-const SECTIONS = ["current", "alert", "nowcast", "tomorrow", "hourly", "daily", "radar", "air", "station"];
+const SECTIONS = ["current", "alert", "nowcast", "tomorrow", "hourly", "daily", "wind", "radar", "air", "station"];
 const SECTION_LABELS = {
   current: "Meteo attuale",
   alert: "Allerta meteo ARPA",
@@ -493,11 +579,12 @@ const SECTION_LABELS = {
   air: "Qualità dell'aria",
   hourly: "Prossime ore",
   daily: "Prossimi giorni",
+  wind: "Vento, UV e zero termico",
   radar: "Radar",
   station: "Misure stazione ARPA",
 };
 // sezioni che si possono chiudere a tendina (il meteo attuale resta sempre aperto)
-const COLLAPSIBLE = ["alert", "nowcast", "tomorrow", "hourly", "daily", "radar", "air", "station"];
+const COLLAPSIBLE = ["alert", "nowcast", "tomorrow", "hourly", "daily", "wind", "radar", "air", "station"];
 const LEGACY_FLAGS = { hourly: "show_hourly", daily: "show_daily", radar: "show_radar", station: "show_station" };
 
 function resolveSections(config) {
@@ -525,6 +612,7 @@ class MeteoPiemonteCard extends HTMLElement {
     this._config = {
       sections: SECTIONS.slice(),
       hours: 24,
+      hourly_chart: true,
       animated: true,
       radar_product: "SRI",
       radar_zoom: 8,
@@ -734,6 +822,7 @@ class MeteoPiemonteCard extends HTMLElement {
     /* ---------- header */
     const header = `
       <div class="hero" style="--c1:${c1};--c2:${c2}">
+        ${anim ? heroFx(cond, night) : ""}
         <div class="hero-top">
           <div class="place">
             <div class="name">${esc(name)}</div>
@@ -877,6 +966,7 @@ class MeteoPiemonteCard extends HTMLElement {
             <div class="aqlabels"><span>buona</span><span>moderata</span><span>pessima</span></div>
           </div>
           <div class="tiles">${ptile("pm10", "PM10")}${ptile("pm25", "PM2.5")}${ptile("ozone", "Ozono")}${ptile("no2", "NO₂")}</div>
+          ${this._pollenHtml(sv, rel)}
           ${maxT != null ? `<div class="note">Domani: indice fino a ${fmt(maxT, 0)} (${(AQI_CAT[maxT <= 20 ? "buona" : maxT <= 40 ? "discreta" : maxT <= 60 ? "moderata" : maxT <= 80 ? "scadente" : maxT <= 100 ? "molto_scadente" : "pessima"] || ["–"])[0].toLowerCase()}) · dati CAMS Copernicus</div>` : ""}
         </div>`;
     }
@@ -928,25 +1018,12 @@ class MeteoPiemonteCard extends HTMLElement {
     let hourly = "";
     const hf = (this._forecast.hourly || []).slice(0, Number(this._config.hours) || 24);
     if (this._has("hourly") && hf.length) {
+      const chart = this._config.hourly_chart !== false && hf.length > 1;
+      const body = chart ? this._hourChart(hf, true) : `<div class="hours">${this._hourCols(hf, false)}</div>`;
       hourly = `
         <div class="section">
           <div class="sec-title"><span><ha-icon icon="mdi:clock-outline"></ha-icon> Prossime ore</span></div>
-          <div class="hours">
-            ${hf
-              .map((h) => {
-                const d = new Date(h.datetime);
-                const p = h.precipitation;
-                const pp = h.precipitation_probability;
-                const rain = p != null && p > 0 ? `${fmt(p, 1)} mm` : pp ? `${fmt(pp, 0)}%` : "";
-                return `<div class="hour">
-                  <div class="hh">${d.getHours().toString().padStart(2, "0")}</div>
-                  <div class="hi">${iconSvg(h.condition, h.condition === "clear-night" || this._isNight(d), false)}</div>
-                  <div class="ht">${fmt(h.temperature, 0)}°</div>
-                  <div class="hp">${rain}</div>
-                </div>`;
-              })
-              .join("")}
-          </div>
+          ${body}
         </div>`;
     }
 
@@ -963,7 +1040,7 @@ class MeteoPiemonteCard extends HTMLElement {
           <div class="sec-title"><span><ha-icon icon="mdi:calendar-week"></ha-icon> Prossimi giorni</span></div>
           <div class="days">
             ${daily
-              .map((d) => {
+              .map((d, di) => {
                 const lo = d.templow ?? d.temperature;
                 const hi = d.temperature;
                 const left = ((lo - gmin) / span) * 100;
@@ -971,18 +1048,63 @@ class MeteoPiemonteCard extends HTMLElement {
                 const rain = [];
                 if (d.precipitation_probability) rain.push(`${fmt(d.precipitation_probability, 0)}%`);
                 if (d.precipitation) rain.push(`${fmt(d.precipitation, 1)} mm`);
-                return `<div class="day">
+                const dkey = String(d.datetime).slice(0, 10);
+                const open = this._openDay === dkey;
+                return `<div class="day dsel${open ? " open" : ""}" data-day="${esc(dkey)}" data-idx="${di}" role="button" tabindex="0" aria-expanded="${open}">
                   <div class="dn">${dayLabel(d.datetime)}</div>
                   <div class="di">${iconSvg(d.condition, false, false)}</div>
                   <div class="dr">${rain.length ? `<ha-icon icon="mdi:water"></ha-icon>${rain.join(" · ")}` : ""}</div>
                   <div class="dlo">${fmt(lo, 0)}°</div>
                   <div class="bar"><span style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></span></div>
                   <div class="dhi">${fmt(hi, 0)}°</div>
-                </div>`;
+                </div>${open ? this._dayDetail(d) : ""}`;
               })
               .join("")}
           </div>
         </div>`;
+    }
+
+    /* ---------- vento, UV e zero termico */
+    let windHtml = "";
+    if (this._has("wind")) {
+      const sp = a.wind_speed != null ? Number(a.wind_speed) : null;
+      const bear = a.wind_bearing != null ? Number(a.wind_bearing) : null;
+      const gust = a.wind_gust_speed != null ? Number(a.wind_gust_speed) : null;
+      const uvSt = sv("uv_index");
+      const uv = a.uv_index != null ? Number(a.uv_index) : uvSt && !isNaN(parseFloat(uvSt.state)) ? Number(uvSt.state) : null;
+      const uvMax = a.uv_max_oggi ?? uvSt?.attributes?.massimo_oggi ?? today?.uv_index;
+      const fz = a.zero_termico ?? (sv("freezing_level") ? Number(sv("freezing_level").state) : null);
+      const sl = a.quota_neve ?? (sv("snow_line") ? Number(sv("snow_line").state) : null);
+      const comp = sp != null ? this._compass(bear, sp) : "";
+      const lv = uvLevel(uv);
+      const lvMax = uvLevel(uvMax);
+      const uvPos = uv != null ? (Math.min(uv, 11) / 11) * 100 : null;
+      const uvHtml = uv != null || uvMax != null ? `
+            <div class="uvbox clickable" data-entity="${esc(rel.uv_index || this._config.entity)}">
+              <div class="uvhead"><span class="uvval">${uv != null ? fmt(uv, 0) : "–"}</span>
+                <span class="uvtxt"><b style="color:${lv ? lv[2] : "inherit"}">${lv ? lv[1] : "–"}</b><small>Indice UV adesso</small></span></div>
+              <div class="uvbar"><div class="uvscale"></div>${uvPos != null ? `<div class="uvmark" style="left:${uvPos.toFixed(1)}%"></div>` : ""}</div>
+              ${uvMax != null ? `<div class="note">Massimo oggi ${fmt(uvMax, 0)}${lvMax ? ` (${lvMax[1].toLowerCase()})` : ""}${lvMax && uvMax >= 6 ? " · proteggiti nelle ore centrali" : ""}</div>` : ""}
+            </div>` : "";
+      const tiles = [];
+      if (fz != null && !isNaN(fz)) tiles.push(`<div class="tile clickable" data-entity="${esc(rel.freezing_level || this._config.entity)}"><ha-icon icon="mdi:snowflake-thermometer"></ha-icon><div class="tv">${fmtInt(fz)}<small>m</small></div><div class="tl">Zero termico</div></div>`);
+      if (sl != null && !isNaN(sl)) tiles.push(`<div class="tile clickable" data-entity="${esc(rel.snow_line || this._config.entity)}"><ha-icon icon="mdi:image-filter-hdr"></ha-icon><div class="tv">${sl > 0 ? "~" + fmtInt(sl) : "suolo"}<small>${sl > 0 ? "m" : ""}</small></div><div class="tl">Quota neve (stima)</div></div>`);
+      if (comp || uvHtml || tiles.length) {
+        windHtml = `
+          <div class="section wind-sec">
+            <div class="sec-title"><span><ha-icon icon="mdi:weather-windy"></ha-icon> Vento, UV e zero termico</span></div>
+            <div class="wgrid">
+              ${comp ? `<div class="wbox clickable" data-entity="${esc(rel.wind_speed || this._config.entity)}">
+                ${comp}
+                <div class="wtxt"><div class="wsp">${fmt(sp, 0)}<small> ${esc(ws)}</small></div>
+                  <div class="wdesc">${esc(beaufort(sp))}${bear != null ? ` da ${cardinal(bear)}` : ""}</div>
+                  ${gust != null ? `<div class="muted">Raffiche ${fmt(gust, 0)} ${esc(ws)}</div>` : ""}</div>
+              </div>` : ""}
+              ${uvHtml}
+            </div>
+            ${tiles.length ? `<div class="tiles">${tiles.join("")}</div>` : ""}
+          </div>`;
+      }
     }
 
     const attribution = a.attribution ? `<div class="attr">${esc(a.attribution)}</div>` : "";
@@ -1014,7 +1136,7 @@ class MeteoPiemonteCard extends HTMLElement {
     }
     const card = this._skeleton;
     card.classList.toggle("noanim", !anim);
-    const html = { current: header, alert: alertHtml, nowcast: nowcastHtml, tomorrow: tomorrowHtml, hourly, daily: dailyHtml, air: airHtml, station };
+    const html = { current: header, alert: alertHtml, nowcast: nowcastHtml, tomorrow: tomorrowHtml, hourly, daily: dailyHtml, wind: windHtml, air: airHtml, station };
     for (const sec of order) {
       if (sec === "radar") continue;
       card.querySelector(`.s-${sec}`).innerHTML = html[sec] || "";
@@ -1026,6 +1148,88 @@ class MeteoPiemonteCard extends HTMLElement {
     card.querySelectorAll(".clickable").forEach((el) =>
       el.addEventListener("click", () => this._moreInfo(el.dataset.entity))
     );
+    card.querySelectorAll(".dsel").forEach((el) => {
+      const toggle = (e) => {
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        this._openDay = this._openDay === el.dataset.day ? null : el.dataset.day;
+        this._render();
+      };
+      el.addEventListener("click", toggle);
+      el.addEventListener("keydown", toggle);
+    });
+  }
+
+  /* pollini: livello complessivo e tipi presenti */
+  _pollenHtml(sv, rel) {
+    const tot = sv("pollen");
+    if (!tot || tot.state === "unavailable" || tot.state === "unknown") return "";
+    const [txt, col] = POLLEN_LEVEL[tot.state] || ["–", "#9e9e9e"];
+    const chips = Object.keys(POLLEN_NAMES)
+      .map((k) => {
+        const st = sv(`pollen_${k}`);
+        const v = st ? parseFloat(st.state) : NaN;
+        const lv = st?.attributes?.livello;
+        if (isNaN(v) || !lv || lv === "assente") return "";
+        const [lt, lc] = POLLEN_LEVEL[lv] || ["", "#9e9e9e"];
+        return `<span class="pchip clickable" data-entity="${esc(rel[`pollen_${k}`])}" style="--pc:${lc}" title="${fmt(v, 0)} granuli/m³"><span class="pdot"></span>${POLLEN_NAMES[k]} <b>${lt.toLowerCase()}</b></span>`;
+      })
+      .join("");
+    return `<div class="pollen">
+        <div class="ptitle clickable" data-entity="${esc(rel.pollen)}"><ha-icon icon="mdi:flower-pollen"></ha-icon> Pollini: <b style="color:${col}">${txt}</b></div>
+        ${chips ? `<div class="pchips">${chips}</div>` : ""}
+      </div>`;
+  }
+
+  /* dettaglio di un giorno: grafico a passi di 3 ore + vento e UV */
+  _dayDetail(d) {
+    const key = String(d.datetime).slice(0, 10);
+    const all = (this._forecast.hourly || []).filter((h) => sameDay(new Date(h.datetime), new Date(d.datetime)));
+    const extra = [];
+    if (d.wind_speed != null) extra.push(`Vento fino a ${fmt(d.wind_speed, 0)} km/h${d.wind_bearing != null ? ` da ${cardinal(d.wind_bearing)}` : ""}`);
+    if (d.wind_gust_speed != null) extra.push(`raffiche ${fmt(d.wind_gust_speed, 0)} km/h`);
+    const lv = uvLevel(d.uv_index);
+    if (d.uv_index != null) extra.push(`UV max ${fmt(d.uv_index, 0)}${lv ? ` (${lv[1].toLowerCase()})` : ""}`);
+    let chart;
+    if (all.length >= 4) {
+      // fasce di 3 ore: temperatura all'inizio, pioggia sommata, probabilità massima
+      const slots = [];
+      for (let i = 0; i < all.length; i += 3) {
+        const grp = all.slice(i, i + 3);
+        const mid = grp[Math.min(1, grp.length - 1)];
+        const mm = grp.reduce((t, h) => t + (Number(h.precipitation) || 0), 0);
+        const pps = grp.map((h) => h.precipitation_probability).filter((v) => v != null);
+        slots.push({
+          datetime: grp[0].datetime,
+          condition: mid.condition,
+          temperature: grp[0].temperature,
+          precipitation: Math.round(mm * 10) / 10,
+          precipitation_probability: pps.length ? Math.max(...pps) : null,
+        });
+      }
+      chart = slots.length > 1 ? this._hourChart(slots, false, 50) : "";
+    } else {
+      chart = `<div class="note">Dettaglio orario non disponibile per questo giorno.</div>`;
+    }
+    return `<div class="dday" data-for="${esc(key)}">${chart}${extra.length ? `<div class="note ddx">${extra.join(" · ")}</div>` : ""}</div>`;
+  }
+
+  /* bussola del vento: la freccia indica dove va il vento, la lettera da dove arriva */
+  _compass(bearing, speed) {
+    const ticks = [];
+    for (let i = 0; i < 36; i++) {
+      const long = i % 9 === 0;
+      const ang = (i * 10 * Math.PI) / 180;
+      const r1 = long ? 33 : 35, r2 = 38;
+      ticks.push(`<line x1="${(44 + r1 * Math.sin(ang)).toFixed(1)}" y1="${(44 - r1 * Math.cos(ang)).toFixed(1)}" x2="${(44 + r2 * Math.sin(ang)).toFixed(1)}" y2="${(44 - r2 * Math.cos(ang)).toFixed(1)}" class="${long ? "ctl" : "cts"}"/>`);
+    }
+    const lab = [["N", 44, 20], ["E", 69, 47.5], ["S", 44, 74], ["O", 19, 47.5]]
+      .map(([t, x, y]) => `<text x="${x}" y="${y}" class="cl">${t}</text>`).join("");
+    const calm = speed != null && speed < 1;
+    const arrow = bearing == null || calm ? "" : `<g class="carrow" style="transform:rotate(${(bearing + 180) % 360}deg)">
+        <path d="M44 14 L50.5 28 L44 25 L37.5 28 Z" class="chead"/><line x1="44" y1="26" x2="44" y2="68" class="cshaft"/>
+        <circle cx="44" cy="70" r="3.2" class="ctail"/></g>`;
+    return `<svg class="compass" viewBox="0 0 88 88" width="88" height="88"><circle cx="44" cy="44" r="40" class="cring"/>${ticks.join("")}${lab}${arrow}<circle cx="44" cy="44" r="2.5" class="chub"/></svg>`;
   }
 
   _updateRadar(attrs) {
@@ -1056,6 +1260,118 @@ class MeteoPiemonteCard extends HTMLElement {
       height: Number(this._config.radar_height) || 240,
       dark: !!this._hass.themes?.darkMode,
     });
+  }
+
+  /* colonne delle ore (ora, icona; senza grafico anche temperatura e pioggia) */
+  _hourCols(hf, chart, cw = 56) {
+    const st = cw !== 56 ? ` style="flex-basis:${cw - 4}px"` : "";
+    return hf
+      .map((h, i) => {
+        const d = new Date(h.datetime);
+        const p = h.precipitation;
+        const pp = h.precipitation_probability;
+        const rain = p != null && p > 0 ? `${fmt(p, 1)} mm` : pp ? `${fmt(pp, 0)}%` : "";
+        const hh = d.getHours();
+        const hhTxt = chart && hh === 0 && i > 0
+          ? `<span class="hday">${esc(d.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", ""))}</span>`
+          : hh.toString().padStart(2, "0");
+        return `<div class="hour"${st}>
+          <div class="hh">${hhTxt}</div>
+          <div class="hi">${iconSvg(h.condition, h.condition === "clear-night" || this._isNight(d), false)}</div>
+          ${chart ? "" : `<div class="ht">${fmt(h.temperature, 0)}°</div>`}
+          ${chart ? "" : `<div class="hp">${rain}</div>`}
+        </div>`;
+      })
+      .join("");
+  }
+
+  /* grafico orario: linea della temperatura e barre della pioggia, allineati alle colonne */
+  _hourChart(hf, highlightNow, cw = 56) {
+    const CW = cw;
+    const cols = this._hourCols(hf, true, CW);
+    const W = hf.length * CW - 4;
+    const temps = hf.map((h) => (h.temperature == null ? null : Number(h.temperature)));
+    const tv = temps.filter((v) => v != null);
+    const tmin = Math.min(...tv);
+    const tmax = Math.max(...tv);
+    const tspan = Math.max(tmax - tmin, 4);
+    const tmid = (tmin + tmax) / 2;
+    const T0 = 22, T1 = 74; // area temperatura (y)
+    const anyRain = hf.some((h) => (h.precipitation != null && Number(h.precipitation) > 0) || h.precipitation_probability);
+    const R0 = 86, R1 = anyRain ? 124 : 84; // area pioggia (y)
+    const H = anyRain ? 128 : 88;
+    const x = (i) => i * CW + (CW - 4) / 2;
+    const yT = (t) => T1 - ((t - (tmid - tspan / 2)) / tspan) * (T1 - T0);
+    const pts = temps.map((t, i) => (t == null ? null : [x(i), yT(t)])).filter(Boolean);
+    // curva morbida (Catmull-Rom -> Bezier)
+    let path = `M${pts[0][0]},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] || p2;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      path += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0]},${p2[1].toFixed(1)}`;
+    }
+    const last = pts[pts.length - 1];
+    const area = `${path} L${last[0]},${T1 + 10} L${pts[0][0]},${T1 + 10} Z`;
+    // colori per temperatura
+    const tcol = (t) => {
+      const st = [[-10, "#7a5cff"], [0, "#4fa3ff"], [10, "#3fc1a5"], [20, "#ffc23d"], [30, "#ff7a2f"], [40, "#e0303a"]];
+      if (t <= st[0][0]) return st[0][1];
+      for (let i = 1; i < st.length; i++) if (t <= st[i][0]) return t - st[i - 1][0] < st[i][0] - t ? st[i - 1][1] : st[i][1];
+      return st[st.length - 1][1];
+    };
+    const gid = this._gid || (this._gid = "mp" + Math.random().toString(36).slice(2, 8));
+    const stops = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = tmid + tspan / 2 - (k / 6) * tspan;
+      stops.push(`<stop offset="${((k / 6) * 100).toFixed(0)}%" stop-color="${tcol(t)}"/>`);
+    }
+    // ora attuale e mezzanotte
+    let bg = "";
+    hf.forEach((h, i) => {
+      const d = new Date(h.datetime);
+      if (d.getHours() === 0 && i > 0) bg += `<line x1="${i * CW - 2}" y1="0" x2="${i * CW - 2}" y2="${H}" class="hmid"/>`;
+    });
+    // pioggia
+    const mm = hf.map((h) => (h.precipitation != null ? Number(h.precipitation) : 0));
+    const pmax = Math.max(2, ...mm);
+    let bars = "";
+    let labels = "";
+    hf.forEach((h, i) => {
+      const pp = h.precipitation_probability;
+      const v = mm[i];
+      if (v > 0) {
+        const bh = Math.max(3, Math.sqrt(v / pmax) * (R1 - R0));
+        bars += `<rect x="${x(i) - 11}" y="${(R1 - bh).toFixed(1)}" width="22" height="${bh.toFixed(1)}" rx="3" class="hbar"/>`;
+        labels += `<text x="${x(i)}" y="${(R1 - bh - 3).toFixed(1)}" class="hpl">${fmt(v, 1)}</text>`;
+      } else if (pp) {
+        const bh = Math.max(2, (pp / 100) * (R1 - R0) * 0.6);
+        bars += `<rect x="${x(i) - 11}" y="${(R1 - bh).toFixed(1)}" width="22" height="${bh.toFixed(1)}" rx="3" class="hbar prob"/>`;
+        if (pp >= 10) labels += `<text x="${x(i)}" y="${(R1 - bh - 3).toFixed(1)}" class="hpl prob">${fmt(pp, 0)}%</text>`;
+      }
+    });
+    const dots = temps
+      .map((t, i) => (t == null ? "" : `<circle cx="${x(i)}" cy="${yT(t).toFixed(1)}" r="${i === 0 ? 4 : 2.6}" fill="${tcol(t)}" class="hdot"/>
+        <text x="${x(i)}" y="${(yT(t) - 8).toFixed(1)}" class="htl">${fmt(t, 0)}°</text>`))
+      .join("");
+    const svg = `<svg class="hchart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+        <defs>
+          <linearGradient id="${gid}l" gradientUnits="userSpaceOnUse" x1="0" y1="${T0}" x2="0" y2="${T1}">${stops.join("")}</linearGradient>
+          <linearGradient id="${gid}a" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffb03a" stop-opacity=".28"/><stop offset="100%" stop-color="#4fa3ff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        ${bg}
+        ${anyRain ? `<line x1="0" y1="${R1 + 0.5}" x2="${W}" y2="${R1 + 0.5}" class="hbase"/>` : ""}
+        ${bars}${labels}
+        <path d="${area}" fill="url(#${gid}a)"/>
+        <path d="${path}" fill="none" stroke="url(#${gid}l)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        ${dots}
+      </svg>`;
+    return `<div class="hours chart"><div class="hwrap" style="width:${W}px">${highlightNow ? '<div class="hnowcol"></div>' : ""}<div class="hrow">${cols}</div>${svg}</div></div>`;
   }
 
   _chip(icon, value, title, rotate = null) {
@@ -1120,6 +1436,23 @@ ha-card { overflow:hidden; }
 .hi svg, .di svg { width:100%; height:100%; }
 .ht { font-weight:600; color: var(--primary-text-color); }
 .hp { font-size:.72em; color:#3b8fe0; min-height:1.1em; }
+.hours.chart { display:block; }
+.hrow { display:flex; gap:4px; }
+.hours.chart .hour { padding:4px 0 0; position:relative; }
+.hours.chart .hour:first-child { background:none; }
+.hwrap { position:relative; }
+.hnowcol { position:absolute; left:0; top:0; bottom:0; width:52px; border-radius:12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.hwrap .hrow, .hwrap .hchart { position:relative; }
+.hday { font-weight:600; text-transform:capitalize; color: var(--primary-color); }
+.hchart { display:block; overflow:visible; font-family:inherit; }
+.hchart .hmid { stroke: var(--divider-color, rgba(127,127,127,.3)); stroke-dasharray:3 3; }
+.hchart .hbase { stroke: var(--divider-color, rgba(127,127,127,.25)); }
+.hchart .hbar { fill:#3b8fe0; opacity:.85; }
+.hchart .hbar.prob { opacity:.25; }
+.hchart .hpl { font-size:10px; fill:#3b8fe0; text-anchor:middle; font-weight:500; }
+.hchart .hpl.prob { opacity:.75; }
+.hchart .htl { font-size:12.5px; font-weight:600; fill: var(--primary-text-color); text-anchor:middle; }
+.hchart .hdot { stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width:1.5; }
 .days { display:flex; flex-direction:column; margin-bottom:8px; }
 .day {
   display:grid; grid-template-columns: 74px 34px 1fr 32px minmax(60px, 1.2fr) 32px; align-items:center; gap:6px;
@@ -1250,6 +1583,74 @@ ha-card { overflow:hidden; }
   .day { grid-template-columns: 62px 30px 0 28px 1fr 28px; }
   .dr { display:none; }
 }
+
+/* sfondo animato */
+.hero { overflow:hidden; }
+.hero > :not(.fx) { position:relative; z-index:1; }
+.fx { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.fx i { position:absolute; display:block; }
+.fx .drop { top:-30px; width:1.5px; border-radius:1px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.55));
+  animation: mp-rain linear infinite; transform: rotate(12deg); }
+.fx .flake { top:-10px; border-radius:50%; background: rgba(255,255,255,.85); animation: mp-snow linear infinite; }
+.fx .fogband { left:-40%; width:180%; height:38%; border-radius:50%;
+  background: radial-gradient(ellipse at center, rgba(255,255,255,.32), rgba(255,255,255,0) 70%); animation: mp-fog ease-in-out infinite alternate; }
+.fx .fb0 { top:8%; animation-duration:14s; }
+.fx .fb1 { top:38%; animation-duration:19s; animation-delay:-6s; }
+.fx .fb2 { top:66%; animation-duration:16s; animation-delay:-11s; }
+.fx .flash { inset:0; background: rgba(255,255,255,.9); opacity:0; animation: mp-flash 7s infinite; }
+.fx .star { width:2px; height:2px; border-radius:50%; background:#fff; animation: mp-twinkle 3.5s ease-in-out infinite; }
+.fx .gust { left:-30%; width:30%; height:1.5px; border-radius:2px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); animation: mp-gust 3s linear infinite; }
+@keyframes mp-rain { from { transform: translate(0, 0) rotate(12deg); } to { transform: translate(-60px, 300px) rotate(12deg); } }
+@keyframes mp-snow { 0% { transform: translate(0, 0); } 50% { transform: translate(14px, 150px); } 100% { transform: translate(-6px, 300px); } }
+@keyframes mp-fog { from { transform: translateX(-8%); } to { transform: translateX(14%); } }
+@keyframes mp-flash { 0%, 91%, 95%, 100% { opacity:0; } 92% { opacity:.55; } 93% { opacity:.1; } 94% { opacity:.4; } }
+@keyframes mp-gust { from { transform: translateX(0); } to { transform: translateX(480%); } }
+.noanim .fx { display:none; }
+@media (prefers-reduced-motion: reduce) { .fx { display:none; } }
+
+/* dettaglio giorno */
+.dsel { cursor:pointer; border-radius:10px; margin:0 -6px; padding:4px 6px; transition: background .15s; }
+.dsel:hover, .dsel.open { background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.dsel:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
+.dday { margin:2px 0 8px; padding:8px 0 0; animation: mp-open .25s ease-out; }
+.dday .hours.chart { padding-bottom:4px; }
+.ddx { margin:4px 0 2px; }
+
+/* vento, UV, zero termico */
+.wgrid { display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:8px; margin-bottom:8px; }
+.wbox, .uvbox { border-radius:12px; padding:10px 12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.wbox { display:flex; align-items:center; gap:12px; }
+.compass { flex:0 0 auto; }
+.compass .cring { fill:none; stroke: var(--divider-color, rgba(127,127,127,.3)); stroke-width:1.5; }
+.compass .ctl { stroke: var(--secondary-text-color); stroke-width:1.6; }
+.compass .cts { stroke: var(--divider-color, rgba(127,127,127,.35)); stroke-width:1; }
+.compass .cl { font-size:9.5px; font-weight:600; fill: var(--secondary-text-color); text-anchor:middle; }
+.compass .carrow { transform-origin:44px 44px; transition: transform 1s cubic-bezier(.3,1.4,.5,1); }
+.compass .chead { fill: var(--primary-color, #03a9f4); }
+.compass .cshaft { stroke: var(--primary-color, #03a9f4); stroke-width:2.6; stroke-linecap:round; }
+.compass .ctail { fill:none; stroke: var(--primary-color, #03a9f4); stroke-width:2; }
+.compass .chub { fill: var(--primary-text-color); }
+.wsp { font-size:1.6em; font-weight:600; color: var(--primary-text-color); line-height:1.1; }
+.wsp small { font-size:.5em; font-weight:400; color: var(--secondary-text-color); }
+.wdesc { font-weight:500; color: var(--primary-text-color); margin:2px 0; }
+.uvhead { display:flex; align-items:center; gap:10px; }
+.uvval { font-size:2em; font-weight:600; color: var(--primary-text-color); line-height:1; min-width:1ch; }
+.uvtxt { display:flex; flex-direction:column; }
+.uvtxt small { color: var(--secondary-text-color); font-size:.78em; }
+.uvbar { position:relative; margin:10px 0 8px; }
+.uvscale { height:6px; border-radius:3px; background: linear-gradient(90deg, #3ea72d 0%, #3ea72d 22%, #e8b400 30%, #e8b400 48%, #f18b00 56%, #f18b00 66%, #e53210 74%, #e53210 90%, #b567a4 100%); }
+.uvmark { position:absolute; top:-4px; width:4px; height:14px; margin-left:-2px; border-radius:2px; background: var(--primary-text-color); box-shadow:0 0 0 2px var(--ha-card-background, var(--card-background-color, #fff)); }
+.uvbox .note { margin:0; }
+
+/* pollini */
+.pollen { margin:2px 0 10px; }
+.ptitle { font-weight:500; color: var(--primary-text-color); margin-bottom:6px; }
+.ptitle ha-icon { --mdc-icon-size:18px; color: var(--state-icon-color, var(--primary-color)); vertical-align:-3px; }
+.pchips { display:flex; flex-wrap:wrap; gap:6px; }
+.pchip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:.85em;
+  background: var(--secondary-background-color, rgba(127,127,127,.08)); color: var(--primary-text-color); }
+.pchip b { font-weight:600; color: var(--pc); }
+.pdot { width:8px; height:8px; border-radius:50%; background: var(--pc); }
 `;
 
 /* ------------------------------------------------------------------ editor */
@@ -1277,7 +1678,8 @@ class MeteoPiemonteCardEditor extends HTMLElement {
           sections: "Sezioni e ordine (trascina per riordinare, togli per nascondere)",
           collapsed: "Sezioni chiuse a tendina all'apertura",
           hours: "Ore da mostrare",
-          animated: "Icone animate",
+          hourly_chart: "Grafico prossime ore",
+          animated: "Animazioni (icone e sfondo)",
           radar_product: "Prodotto radar",
           radar_zoom: "Zoom radar",
           radar_frames: "Fotogrammi animazione (5 min ciascuno)",
@@ -1321,6 +1723,7 @@ class MeteoPiemonteCardEditor extends HTMLElement {
         schema: [
           { name: "hours", selector: { number: { min: 6, max: 72, step: 1, mode: "box" } } },
           { name: "animated", selector: { boolean: {} } },
+          { name: "hourly_chart", selector: { boolean: {} } },
         ],
       },
       {
@@ -1363,6 +1766,7 @@ class MeteoPiemonteCardEditor extends HTMLElement {
     for (const f of Object.values(LEGACY_FLAGS)) delete cfg[f];
     this._form.data = {
       hours: 24,
+      hourly_chart: true,
       animated: true,
       radar_product: "SRI",
       radar_zoom: 8,

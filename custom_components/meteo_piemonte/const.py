@@ -6,8 +6,8 @@ from datetime import timedelta
 
 DOMAIN = "meteo_piemonte"
 
-ATTRIBUTION = "Dati: Arpa Piemonte (stazioni, allerte) e Open-Meteo / ItaliaMeteo-ARPAE (previsioni)"
-ATTRIBUTION_AIR = "Qualità dell'aria: CAMS European Air Quality Forecast (Copernicus) via Open-Meteo"
+ATTRIBUTION = "Fonte: Arpa Piemonte - www.arpa.piemonte.it (stazioni, allerte); previsioni Open-Meteo / ItaliaMeteo-ARPAE"
+ATTRIBUTION_AIR = "Qualità dell'aria e pollini: CAMS European Air Quality Forecast (Copernicus) via Open-Meteo"
 
 ARPA_BASE_URL = "https://utility.arpa.piemonte.it/api_realtime"
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"

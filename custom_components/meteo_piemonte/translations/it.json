@@ -223,6 +223,43 @@
           "molto_scadente": "Molto scadente",
           "pessima": "Pessima"
         }
+      },
+      "uv_index": {
+        "name": "Indice UV"
+      },
+      "freezing_level": {
+        "name": "Zero termico"
+      },
+      "snow_line": {
+        "name": "Quota neve (stima)"
+      },
+      "pollen": {
+        "name": "Pollini",
+        "state": {
+          "assente": "Assenti",
+          "basso": "Bassi",
+          "moderato": "Moderati",
+          "alto": "Alti",
+          "molto_alto": "Molto alti"
+        }
+      },
+      "pollen_grass": {
+        "name": "Pollini graminacee"
+      },
+      "pollen_birch": {
+        "name": "Pollini betulla"
+      },
+      "pollen_alder": {
+        "name": "Pollini ontano"
+      },
+      "pollen_olive": {
+        "name": "Pollini olivo"
+      },
+      "pollen_mugwort": {
+        "name": "Pollini artemisia"
+      },
+      "pollen_ragweed": {
+        "name": "Pollini ambrosia"
       }
     },
     "binary_sensor": {

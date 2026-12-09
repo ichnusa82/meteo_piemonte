@@ -1,5 +1,19 @@
 # Registro delle versioni
 
+## 1.9.0
+- Nuovi sensori: **Indice UV** (con massimo di oggi e domani), **Zero termico**, **Quota neve (stima)**, **Pollini** (livello complessivo) e pollini di graminacee, betulla, ontano, olivo, artemisia, ambrosia.
+- Entità `weather`: indice UV attuale e nelle previsioni orarie e giornaliere; attributi `zero_termico`, `quota_neve`, `uv_max_oggi`.
+- Card: **dettaglio del giorno** (tocca un giorno nei "Prossimi giorni" per il grafico a fasce di 3 ore con vento e UV).
+- Card: nuova sezione **Vento, UV e zero termico** con bussola del vento (scala Beaufort), indice UV con fascia di rischio, zero termico e quota neve.
+- Card: **pollini** nella sezione Qualità dell'aria.
+- Card: **sfondo animato** nell'intestazione (pioggia, neve, nebbia, lampi, vento, stelle), disattivabile con `animated: false`.
+- Attribuzione dei dati con la dicitura richiesta da Arpa Piemonte ("Fonte: Arpa Piemonte - www.arpa.piemonte.it").
+- Corretto: le temperature appena sotto zero non compaiono più come "-0°".
+
+## 1.8.0
+- Card: **grafico delle prossime ore** con la linea della temperatura (colorata in base ai gradi), le barre della pioggia in mm (o la probabilità, più chiara) e il cambio di giorno a mezzanotte. Si può tornare alla vista classica con `hourly_chart: false` o dall'editor visuale.
+- README: anteprime della card e note legali.
+
 ## 1.7.0
 - Nuovo sensore **Previsione domani**: descrizione in italiano della giornata di domani (cielo per fasce orarie, pioggia/neve, temporali, temperature, gelate, vento, allerta ARPA).
 - Card: nuova sezione **Previsione per domani**.

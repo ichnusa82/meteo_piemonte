@@ -223,6 +223,43 @@
           "molto_scadente": "Very poor",
           "pessima": "Extremely poor"
         }
+      },
+      "uv_index": {
+        "name": "UV index"
+      },
+      "freezing_level": {
+        "name": "Freezing level"
+      },
+      "snow_line": {
+        "name": "Snow line (estimate)"
+      },
+      "pollen": {
+        "name": "Pollen",
+        "state": {
+          "assente": "None",
+          "basso": "Low",
+          "moderato": "Moderate",
+          "alto": "High",
+          "molto_alto": "Very high"
+        }
+      },
+      "pollen_grass": {
+        "name": "Grass pollen"
+      },
+      "pollen_birch": {
+        "name": "Birch pollen"
+      },
+      "pollen_alder": {
+        "name": "Alder pollen"
+      },
+      "pollen_olive": {
+        "name": "Olive pollen"
+      },
+      "pollen_mugwort": {
+        "name": "Mugwort pollen"
+      },
+      "pollen_ragweed": {
+        "name": "Ragweed pollen"
       }
     },
     "binary_sensor": {

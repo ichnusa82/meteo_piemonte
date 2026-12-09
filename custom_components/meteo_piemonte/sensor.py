@@ -40,6 +40,7 @@ from .const import (
     TYPE_SNOW,
     TYPE_TEMPERATURE,
     TYPE_WIND,
+    TIMEZONE,
 )
 from .coordinator import (
     AirCoordinator,
@@ -50,7 +51,23 @@ from .coordinator import (
     NowcastCoordinator,
 )
 from .entity import device_info
-from .parser import ALERT_LEVELS, AQI_CATEGORIES, Station, aqi_category, cardinal, daily_max, describe_day
+from .parser import (
+    ALERT_LEVELS,
+    AQI_CATEGORIES,
+    POLLEN_LEVELS,
+    POLLEN_TYPES,
+    Station,
+    aqi_category,
+    cardinal,
+    daily_max,
+    daily_min,
+    describe_day,
+    hourly_at,
+    pollen_level,
+    pollen_summary,
+    snow_line,
+    uv_category,
+)
 
 # --------------------------------------------------------------------------
 # Sensori ARPA
@@ -202,7 +219,11 @@ async def async_setup_entry(
     entities.extend(NowcastSensor(entry, data.nowcast, kind) for kind in ("rain_next_hour", "minutes_to_rain"))
     entities.extend(AirSensor(entry, data.air, desc) for desc in AIR_SENSORS)
     entities.append(AirCategorySensor(entry, data.air))
+    entities.extend(PollenSensor(entry, data.air, field, key, thr) for field, key, thr in POLLEN_TYPES)
+    entities.append(PollenSummarySensor(entry, data.air))
     entities.append(ForecastTextSensor(entry, data))
+    entities.append(UvIndexSensor(entry, data.forecast))
+    entities.extend(FreezingLevelSensor(entry, data.forecast, kind) for kind in ("freezing_level", "snow_line"))
     async_add_entities(entities)
 
 
@@ -626,3 +647,176 @@ class ForecastTextSensor(CoordinatorEntity[ForecastCoordinator], SensorEntity):
                 for p in d["parts"]
             ],
         }
+
+
+# --------------------------------------------------------------------------
+# Pollini (CAMS Europa)
+# --------------------------------------------------------------------------
+
+POLLEN_ICONS = {
+    "grass": "mdi:grass",
+    "birch": "mdi:tree",
+    "alder": "mdi:tree-outline",
+    "olive": "mdi:sprout",
+    "mugwort": "mdi:flower-pollen-outline",
+    "ragweed": "mdi:flower-pollen",
+}
+
+
+class PollenSensor(CoordinatorEntity[AirCoordinator], SensorEntity):
+    """Concentrazione di un tipo di polline (granuli/m³)."""
+
+    _attr_has_entity_name = True
+    _attr_attribution = ATTRIBUTION_AIR
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "granuli/m³"
+    _attr_suggested_display_precision = 0
+
+    def __init__(
+        self,
+        entry: MeteoPiemonteConfigEntry,
+        coordinator: AirCoordinator,
+        field: str,
+        key: str,
+        thresholds: tuple[float, float, float],
+    ) -> None:
+        super().__init__(coordinator)
+        self._field = field
+        self._thresholds = thresholds
+        self._attr_translation_key = f"pollen_{key}"
+        self._attr_icon = POLLEN_ICONS.get(key, "mdi:flower-pollen")
+        self._attr_unique_id = f"{entry.entry_id}_pollen_{key}"
+        self._attr_device_info = device_info(entry)
+
+    @property
+    def native_value(self) -> float | None:
+        return ((self.coordinator.data or {}).get("current") or {}).get(self._field)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        hourly = (self.coordinator.data or {}).get("hourly") or {}
+        today = dt_util.now().date()
+        return {
+            "livello": pollen_level(self.native_value, self._thresholds),
+            "massimo_oggi": daily_max(hourly, self._field, today.isoformat()),
+            "massimo_domani": daily_max(hourly, self._field, (today + timedelta(days=1)).isoformat()),
+        }
+
+
+class PollenSummarySensor(CoordinatorEntity[AirCoordinator], SensorEntity):
+    """Livello complessivo dei pollini (il tipo più alto)."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "pollen"
+    _attr_attribution = ATTRIBUTION_AIR
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(POLLEN_LEVELS)
+    _attr_icon = "mdi:flower-pollen"
+
+    def __init__(self, entry: MeteoPiemonteConfigEntry, coordinator: AirCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_pollen"
+        self._attr_device_info = device_info(entry)
+
+    def _summary(self) -> dict[str, Any] | None:
+        return pollen_summary((self.coordinator.data or {}).get("current"))
+
+    @property
+    def native_value(self) -> str | None:
+        s = self._summary()
+        return s["level"] if s else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        s = self._summary()
+        if not s:
+            return {}
+        attrs: dict[str, Any] = {}
+        for key, d in s["detail"].items():
+            attrs[key] = d["valore"]
+            attrs[f"{key}_livello"] = d["livello"]
+        return attrs
+
+
+# --------------------------------------------------------------------------
+# Indice UV, zero termico e quota neve (Open-Meteo)
+# --------------------------------------------------------------------------
+
+
+def _local_hour() -> str:
+    return dt_util.now(dt_util.get_time_zone(TIMEZONE)).strftime("%Y-%m-%dT%H:00")
+
+
+class UvIndexSensor(CoordinatorEntity[ForecastCoordinator], SensorEntity):
+    """Indice UV previsto per l'ora attuale."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "uv_index"
+    _attr_attribution = ATTRIBUTION
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:sun-wireless-outline"
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, entry: MeteoPiemonteConfigEntry, coordinator: ForecastCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_uv_index"
+        self._attr_device_info = device_info(entry)
+
+    @property
+    def native_value(self) -> float | None:
+        return hourly_at((self.coordinator.data or {}).get("hourly"), "uv_index", _local_hour())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        daily = (self.coordinator.data or {}).get("daily") or {}
+        maxes = daily.get("uv_index_max") or []
+        today = maxes[0] if len(maxes) > 0 else None
+        return {
+            "categoria": uv_category(self.native_value),
+            "massimo_oggi": today,
+            "categoria_massimo_oggi": uv_category(today),
+            "massimo_domani": maxes[1] if len(maxes) > 1 else None,
+        }
+
+
+class FreezingLevelSensor(CoordinatorEntity[ForecastCoordinator], SensorEntity):
+    """Zero termico previsto per l'ora attuale e quota neve stimata."""
+
+    _attr_has_entity_name = True
+    _attr_attribution = ATTRIBUTION
+    _attr_device_class = SensorDeviceClass.DISTANCE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfLength.METERS
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, entry: MeteoPiemonteConfigEntry, coordinator: ForecastCoordinator, kind: str) -> None:
+        super().__init__(coordinator)
+        self._kind = kind
+        self._attr_translation_key = kind
+        self._attr_icon = "mdi:snowflake-thermometer" if kind == "freezing_level" else "mdi:image-filter-hdr"
+        self._attr_unique_id = f"{entry.entry_id}_{kind}"
+        self._attr_device_info = device_info(entry)
+
+    def _convert(self, value: float | None) -> float | None:
+        if value is None:
+            return None
+        return snow_line(value) if self._kind == "snow_line" else round(value)
+
+    @property
+    def native_value(self) -> float | None:
+        hourly = (self.coordinator.data or {}).get("hourly")
+        return self._convert(hourly_at(hourly, "freezing_level_height", _local_hour()))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        hourly = (self.coordinator.data or {}).get("hourly") or {}
+        today = dt_util.now().date()
+        tomorrow = (today + timedelta(days=1)).isoformat()
+        attrs = {
+            "minimo_oggi": self._convert(daily_min(hourly, "freezing_level_height", today.isoformat())),
+            "minimo_domani": self._convert(daily_min(hourly, "freezing_level_height", tomorrow)),
+            "massimo_domani": self._convert(daily_max(hourly, "freezing_level_height", tomorrow)),
+        }
+        if self._kind == "snow_line":
+            attrs["nota"] = "Stima: zero termico meno circa 300 m"
+        return attrs
