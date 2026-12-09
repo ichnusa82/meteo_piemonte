@@ -1,5 +1,10 @@
 # Registro delle versioni
 
+## 1.9.1
+- Card, sul telefono: in "Prossimi giorni" la temperatura minima non finisce più sopra la barra (le colonne scalavano quando la pioggia era nascosta).
+- Card: barre delle temperature allineate tra i giorni; il grafico del dettaglio del giorno si adatta alla larghezza dello schermo.
+- Card, su touch: il giorno toccato non resta evidenziato dopo la chiusura del dettaglio.
+
 ## 1.9.0
 - Nuovi sensori: **Indice UV** (con massimo di oggi e domani), **Zero termico**, **Quota neve (stima)**, **Pollini** (livello complessivo) e pollini di graminacee, betulla, ontano, olivo, artemisia, ambrosia.
 - Entità `weather`: indice UV attuale e nelle previsioni orarie e giornaliere; attributi `zero_termico`, `quota_neve`, `uv_max_oggi`.

@@ -4,7 +4,7 @@
  *   type: custom:meteo-piemonte-card
  *   entity: weather.meteo_piemonte
  */
-const CARD_VERSION = "1.9.0";
+const CARD_VERSION = "1.9.1";
 
 const COND_IT = {
   "clear-night": "Sereno",
@@ -1207,7 +1207,10 @@ class MeteoPiemonteCard extends HTMLElement {
           precipitation_probability: pps.length ? Math.max(...pps) : null,
         });
       }
-      chart = slots.length > 1 ? this._hourChart(slots, false, 50) : "";
+      // colonne adattate alla larghezza della card (niente scorrimento sul telefono)
+      const avail = (this.clientWidth || 420) - 36;
+      const cw = Math.max(40, Math.min(56, Math.floor((avail + 4) / slots.length)));
+      chart = slots.length > 1 ? this._hourChart(slots, false, cw) : "";
     } else {
       chart = `<div class="note">Dettaglio orario non disponibile per questo giorno.</div>`;
     }
@@ -1455,15 +1458,15 @@ ha-card { overflow:hidden; }
 .hchart .hdot { stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width:1.5; }
 .days { display:flex; flex-direction:column; margin-bottom:8px; }
 .day {
-  display:grid; grid-template-columns: 74px 34px 1fr 32px minmax(60px, 1.2fr) 32px; align-items:center; gap:6px;
+  display:grid; grid-template-columns: 4.8em 34px minmax(0, 1fr) 2.6em minmax(44px, 1.2fr) 2.6em; align-items:center; gap:6px;
   padding:4px 0; color: var(--primary-text-color);
 }
 .dn { font-weight:500; }
 .di { width:32px; height:32px; }
 .dr { font-size:.78em; color:#3b8fe0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .dr ha-icon { --mdc-icon-size:13px; vertical-align:-2px; }
-.dlo { text-align:right; color: var(--secondary-text-color); }
-.dhi { font-weight:600; }
+.dlo { text-align:right; color: var(--secondary-text-color); white-space:nowrap; }
+.dhi { font-weight:600; white-space:nowrap; }
 .bar { position:relative; height:6px; border-radius:3px; background: var(--divider-color, rgba(127,127,127,.2)); }
 .bar span { position:absolute; top:0; bottom:0; border-radius:3px; background: linear-gradient(90deg, #4fa3ff, #ffc23d, #ff7a2f); }
 .attr { padding:2px 16px 12px; font-size:.7em; color: var(--secondary-text-color); }
@@ -1580,7 +1583,8 @@ ha-card { overflow:hidden; }
 .wx .drift { transform-box: fill-box; }
 @media (prefers-reduced-motion: reduce) { .wx * { animation:none !important; } }
 @media (max-width: 420px) {
-  .day { grid-template-columns: 62px 30px 0 28px 1fr 28px; }
+  /* sul telefono la colonna della pioggia è nascosta: 5 colonne */
+  .day { grid-template-columns: 4.6em 30px 2.5em minmax(40px, 1fr) 2.5em; }
   .dr { display:none; }
 }
 
@@ -1610,7 +1614,9 @@ ha-card { overflow:hidden; }
 
 /* dettaglio giorno */
 .dsel { cursor:pointer; border-radius:10px; margin:0 -6px; padding:4px 6px; transition: background .15s; }
-.dsel:hover, .dsel.open { background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.dsel.open { background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+@media (hover: hover) { .dsel:hover { background: var(--secondary-background-color, rgba(127,127,127,.08)); } }
+.dsel { -webkit-tap-highlight-color: transparent; }
 .dsel:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
 .dday { margin:2px 0 8px; padding:8px 0 0; animation: mp-open .25s ease-out; }
 .dday .hours.chart { padding-bottom:4px; }
