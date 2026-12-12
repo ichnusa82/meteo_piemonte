@@ -14,7 +14,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
     DEGREE,
     PERCENTAGE,
     EntityCategory,
@@ -25,6 +24,13 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
+
+try:  # Home Assistant 2026.x e successivi
+    from homeassistant.const import UnitOfDensity
+
+    UG_M3 = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+except ImportError:  # versioni precedenti
+    from homeassistant.const import CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as UG_M3
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -497,7 +503,7 @@ AIR_SENSORS: tuple[AirSensorDescription, ...] = (
         field="pm10",
         device_class=SensorDeviceClass.PM10,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UG_M3,
         suggested_display_precision=0,
     ),
     AirSensorDescription(
@@ -506,7 +512,7 @@ AIR_SENSORS: tuple[AirSensorDescription, ...] = (
         field="pm2_5",
         device_class=SensorDeviceClass.PM25,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UG_M3,
         suggested_display_precision=0,
     ),
     AirSensorDescription(
@@ -515,7 +521,7 @@ AIR_SENSORS: tuple[AirSensorDescription, ...] = (
         field="ozone",
         device_class=SensorDeviceClass.OZONE,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UG_M3,
         suggested_display_precision=0,
     ),
     AirSensorDescription(
@@ -524,7 +530,7 @@ AIR_SENSORS: tuple[AirSensorDescription, ...] = (
         field="nitrogen_dioxide",
         device_class=SensorDeviceClass.NITROGEN_DIOXIDE,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UG_M3,
         suggested_display_precision=0,
         entity_registry_enabled_default=False,
     ),

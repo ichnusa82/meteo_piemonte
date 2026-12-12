@@ -1,5 +1,8 @@
 # Registro delle versioni
 
+## 1.9.2
+- Tolto l'avviso di Home Assistant sulla costante deprecata `CONCENTRATION_MICROGRAMS_PER_CUBIC_METER` (sarà rimossa in HA 2027.8): ora si usa `UnitOfDensity`, con compatibilità per le versioni precedenti.
+
 ## 1.9.1
 - Card, sul telefono: in "Prossimi giorni" la temperatura minima non finisce più sopra la barra (le colonne scalavano quando la pioggia era nascosta).
 - Card: barre delle temperature allineate tra i giorni; il grafico del dettaglio del giorno si adatta alla larghezza dello schermo.

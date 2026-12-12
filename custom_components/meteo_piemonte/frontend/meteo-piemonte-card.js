@@ -4,7 +4,7 @@
  *   type: custom:meteo-piemonte-card
  *   entity: weather.meteo_piemonte
  */
-const CARD_VERSION = "1.9.1";
+const CARD_VERSION = "1.9.2";
 
 const COND_IT = {
   "clear-night": "Sereno",
