@@ -1,5 +1,15 @@
 # Registro delle versioni
 
+## 1.9.4
+- Card, intestazione animata: nuvole che scorrono lentamente sullo sfondo con cielo nuvoloso, poco nuvoloso, pioggia, neve, temporali, nebbia e vento (più scure quando piove); alone luminoso che pulsa con il sole.
+- Card: le nuvole dell'icona ora ondeggiano davvero (prima l'animazione le spostava fuori posizione e restavano quasi ferme).
+
+## 1.9.3
+- Radar: nuova fonte **RainViewer**, ora predefinita (ultime 2 ore, un fotogramma ogni 10 minuti). La Protezione Civile resta disponibile dall'editor in "Fonte radar" oppure con `radar_source: dpc`.
+- Radar: nuova mappa di base **Terreno** (immagine satellitare Esri scurita, con rilievi, laghi, confini e nomi delle località). Si sceglie in "Mappa di base" oppure con `radar_map: terrain`.
+- Card, "Prossimi giorni": probabilità e millimetri di pioggia ora su una riga sotto il giorno, leggibili per intero sul PC (prima venivano troncati) e visibili anche sul telefono (prima erano nascosti).
+- Radar: corretta la visualizzazione della pioggia. Le immagini della Protezione Civile contengono il valore dell'intensità codificato nel canale rosso, non i colori: la card le sovrapponeva così com'erano e si vedevano solo i temporali più forti. Ora la card colora ogni immagine con la scala della legenda, quindi si vede anche la pioggia debole e moderata.
+
 ## 1.9.2
 - Tolto l'avviso di Home Assistant sulla costante deprecata `CONCENTRATION_MICROGRAMS_PER_CUBIC_METER` (sarà rimossa in HA 2027.8): ora si usa `UnitOfDensity`, con compatibilità per le versioni precedenti.
 

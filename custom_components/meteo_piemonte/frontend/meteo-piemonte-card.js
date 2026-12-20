@@ -4,7 +4,7 @@
  *   type: custom:meteo-piemonte-card
  *   entity: weather.meteo_piemonte
  */
-const CARD_VERSION = "1.9.2";
+const CARD_VERSION = "1.9.4";
 
 const COND_IT = {
   "clear-night": "Sereno",
@@ -97,8 +97,8 @@ const MOON = (cx, cy, r) => `
 const STARS = `<g class="twinkle"><circle cx="12" cy="14" r="1.3" fill="#fff"/><circle cx="52" cy="10" r="1" fill="#fff"/><circle cx="56" cy="30" r="1.2" fill="#fff"/></g>`;
 
 const CLOUD = (dx, dy, s, fill = "url(#mp-cloud)", cls = "drift") => `
-  <path class="${cls}" transform="translate(${dx} ${dy}) scale(${s})"
-    d="M14 40h30a11 11 0 0 0 0-22a15 15 0 0 0-28.5-3.5A11.5 11.5 0 0 0 14 40z" fill="${fill}"/>`;
+  <g class="${cls}"><path transform="translate(${dx} ${dy}) scale(${s})"
+    d="M14 40h30a11 11 0 0 0 0-22a15 15 0 0 0-28.5-3.5A11.5 11.5 0 0 0 14 40z" fill="${fill}"/></g>`;
 
 const DROPS = (n) =>
   Array.from({ length: n }, (_, i) => {
@@ -132,7 +132,7 @@ function iconSvg(cond, night = false, anim = true) {
       body = (night ? MOON(24, 22, 12) : SUN(24, 22, 10, anim)) + CLOUD(6, 10, 1);
       break;
     case "cloudy":
-      body = CLOUD(-2, 2, 0.8, "url(#mp-cloud-grey)", "drift slow") + CLOUD(6, 10, 1);
+      body = CLOUD(2, 2, 0.8, "url(#mp-cloud-grey)", "drift slow") + CLOUD(6, 10, 1);
       break;
     case "fog":
       body = CLOUD(4, -2, 0.9, "url(#mp-cloud-grey)") + FOG;
@@ -234,14 +234,48 @@ function dayLabel(iso) {
 const DPC_TILES = "https://s3-prod-dpc-radar-webp-cache.s3.eu-south-1.amazonaws.com";
 const DPC_LAST = "https://radar-api.protezionecivile.it/findLastProductByType?type=";
 const DPC_WEB = "https://radar.protezionecivile.it/";
+// RainViewer: API gratuita per uso personale, solo passato (2 h, un fotogramma ogni 10 min), zoom max 7,
+// dal 2026 un solo schema colori ("Universal Blue", id 2). Attribuzione richiesta con link a rainviewer.com.
+const RV_MAPS = "https://api.rainviewer.com/public/weather-maps.json";
+const RV_WEB = "https://www.rainviewer.com/";
+const RV_COLOR = 2;
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
+const ESRI_ROOT = "https://server.arcgisonline.com/ArcGIS/rest/services";
 const RADAR_ZMAX = 7;
 const STEP_MS = 5 * 60 * 1000;
 
 const RADAR_LEGEND = {
   SRI: { title: "Intensità pioggia (mm/h)", stops: ["#9be7ff", "#3fa9f5", "#1e6bd6", "#22b14c", "#c8e632", "#ffd400", "#ff8c00", "#ff2a00", "#c4007a"], labels: ["debole", "moderata", "forte", "molto forte"] },
+  RV: { title: "Intensità precipitazioni (RainViewer)", stops: ["#c9b98b", "#9ccef0", "#4aa6e8", "#1f6fd1", "#0d4aa6", "#ffe03a", "#ffa21f", "#ff4b1f", "#c4001f", "#ff9de6"], labels: ["debole", "moderata", "forte", "molto forte"] },
   VMI: { title: "Riflettività (dBZ)", stops: ["#9be7ff", "#3fa9f5", "#22b14c", "#c8e632", "#ffd400", "#ff8c00", "#ff2a00", "#c4007a", "#ffffff"], labels: ["debole", "moderata", "forte", "grandine"] },
 };
+
+// Le tile DPC non sono immagini colorate: il canale ROSSO contiene il valore (0-255 in scala lineare
+// su 0-100 mm/h per SRI e 0-60 dBZ per VMI) e l'alfa è la maschera dell'area coperta dal radar.
+// La card le colora da sola, come fa la web app della Protezione Civile.
+const RADAR_SCALE = { SRI: 100, VMI: 60 };
+const RADAR_STEPS = {
+  SRI: [0.2, 0.5, 1, 2, 5, 10, 20, 40, 70], // mm/h, una soglia per ogni colore della legenda
+  VMI: [10, 15, 20, 25, 30, 35, 40, 45, 55], // dBZ
+};
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const _luts = {};
+function radarLut(product) {
+  if (_luts[product]) return _luts[product];
+  const steps = RADAR_STEPS[product] || RADAR_STEPS.SRI;
+  const stops = (RADAR_LEGEND[product] || RADAR_LEGEND.SRI).stops.map(hexRgb);
+  const max = RADAR_SCALE[product] || 100;
+  const lut = new Uint8ClampedArray(256 * 4);
+  for (let r = 1; r < 256; r++) {
+    const v = (r / 255) * max;
+    let k = -1;
+    for (let i = 0; i < steps.length; i++) if (v >= steps[i]) k = i;
+    if (k < 0) continue;
+    const c = stops[Math.min(k, stops.length - 1)];
+    lut.set([c[0], c[1], c[2], k === 0 ? 170 : 215], r * 4);
+  }
+  return (_luts[product] = lut);
+}
 
 const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
 const lat2y = (lat, z) => {
@@ -294,13 +328,19 @@ class RadarView {
     this._io.observe(this.$(".rmap")); // si ferma anche quando la tendina del radar è chiusa
   }
 
-  configure({ lat, lon, zoom = 8, product = "SRI", frames = 12, height = 240, dark = false }) {
-    const key = [lat, lon, zoom, product, frames, height, dark].join("|");
+  configure({ lat, lon, zoom = 8, source = "rainviewer", product = "SRI", frames = 12, height = 240, dark = false }) {
+    const key = [lat, lon, zoom, source, product, frames, height, dark].join("|");
     if (key === this._key) return;
     this._key = key;
-    Object.assign(this, { lat, lon, zoom: Math.max(RADAR_ZMAX, Math.min(11, zoom)), product, nframes: frames, dark });
+    const rv = source !== "dpc";
+    Object.assign(this, { lat, lon, zoom: Math.max(RADAR_ZMAX, Math.min(11, zoom)), source: rv ? "rainviewer" : "dpc", product, nframes: frames, dark });
+    this._last = null;
+    this._times = null;
     this.$(".rmap").style.height = `${height}px`;
-    const lg = RADAR_LEGEND[product] || RADAR_LEGEND.SRI;
+    const link = this.$(".rlink");
+    link.href = rv ? RV_WEB : DPC_WEB;
+    link.title = rv ? "Apri RainViewer" : "Apri Radar-DPC";
+    const lg = rv ? RADAR_LEGEND.RV : RADAR_LEGEND[product] || RADAR_LEGEND.SRI;
     this.$(".rgrad").style.background = `linear-gradient(90deg, ${lg.stops.join(",")})`;
     this.$(".rlabels").innerHTML = lg.labels.map((l) => `<span>${l}</span>`).join("");
     this.$(".rgrad").title = lg.title;
@@ -312,6 +352,7 @@ class RadarView {
   async refresh() {
     clearTimeout(this._refreshTimer);
     this._refreshTimer = setTimeout(() => this.refresh(), 5 * 60 * 1000);
+    if (this.source === "rainviewer") return this._refreshRv();
     let last;
     try {
       const r = await fetch(DPC_LAST + this.product);
@@ -325,6 +366,25 @@ class RadarView {
     this._last = last;
     const times = Array.from({ length: this.nframes }, (_, i) => new Date(last.getTime() - (this.nframes - 1 - i) * STEP_MS));
     this._buildFrames(times);
+  }
+
+  async _refreshRv() {
+    let j;
+    try {
+      const r = await fetch(RV_MAPS);
+      j = await r.json();
+    } catch (e) {
+      if (!this.frames.length) this.$(".rmsg").textContent = "RainViewer non raggiungibile";
+      return;
+    }
+    const past = (j?.radar?.past || []).slice(-Math.max(1, this.nframes));
+    if (!past.length) return;
+    const lastT = past[past.length - 1].time * 1000;
+    if (this._last && lastT === this._last.getTime() && this.frames.length) return;
+    this._last = new Date(lastT);
+    this._rvHost = j.host || "https://tilecache.rainviewer.com";
+    this._rvPaths = new Map(past.map((f) => [f.time * 1000, f.path]));
+    this._buildFrames(past.map((f) => new Date(f.time * 1000)));
   }
 
   _view() {
@@ -364,12 +424,12 @@ class RadarView {
   }
 
   _source() {
-    if (this._mapStyle === "esri") return "esri";
+    if (this._mapStyle === "esri" || this._mapStyle === "terrain") return this._mapStyle;
     return this._token ? "ha" : "esri";
   }
 
   async _ensureToken(force = false) {
-    if (this._mapStyle === "esri" || !this._hass?.callWS) return;
+    if (this._mapStyle === "esri" || this._mapStyle === "terrain" || !this._hass?.callWS) return;
     if (!force && (this._token || this._tokenFailed)) return;
     try {
       const res = await this._hass.callWS({ type: "map_tiles/access_token" });
@@ -411,6 +471,10 @@ class RadarView {
         const pos = `left:${Math.round(tx * 256 - v.left)}px;top:${Math.round(ty * 256 - v.top)}px`;
         if (src === "ha") {
           tiles.push(`<img src="${url(`/api/map_tiles/raster/${v.z}/${tx}/${ty}.png?token=${encodeURIComponent(this._token)}`)}" style="${pos}" alt="">`);
+        } else if (src === "terrain") {
+          // immagine satellitare (terreno, rilievi, laghi) scurita, con confini e nomi delle località sopra
+          tiles.push(`<img src="${ESRI_ROOT}/World_Imagery/MapServer/tile/${v.z}/${ty}/${tx}" style="${pos}" alt="">`);
+          labels.push(`<img src="${ESRI_ROOT}/Reference/World_Boundaries_and_Places/MapServer/tile/${v.z}/${ty}/${tx}" style="${pos}" alt="">`);
         } else {
           tiles.push(`<img src="${ESRI}/World_Dark_Gray_Base/MapServer/tile/${v.z}/${ty}/${tx}" style="${pos}" alt="">`);
           labels.push(`<img src="${ESRI}/World_Dark_Gray_Reference/MapServer/tile/${v.z}/${ty}/${tx}" style="${pos}" alt="">`);
@@ -419,14 +483,26 @@ class RadarView {
     }
     const base = this.$(".rbase");
     base.classList.toggle("ha", src === "ha");
+    base.classList.toggle("terrain", src === "terrain");
     base.innerHTML = tiles.join("");
     base.querySelectorAll("img").forEach((i) => i.addEventListener("error", () => this._tileError(i), { once: true }));
     const lab = this.$(".rlabels-map");
     lab.innerHTML = labels.join("");
     lab.querySelectorAll("img").forEach((i) => i.addEventListener("error", () => (i.style.visibility = "hidden"), { once: true }));
+    this._srcMap = src;
+    this._srcText();
+  }
+
+  _srcText() {
+    const src = this._srcMap;
     this.$(".rsrc").textContent =
-      "Radar-DPC – Dipartimento Protezione Civile (CC BY-SA 4.0) · mappa " +
-      (src === "ha" ? "© OpenStreetMap contributors (via Home Assistant)" : "© Esri, HERE, Garmin, © OpenStreetMap contributors");
+      (this.source === "rainviewer" ? "Radar: RainViewer (rainviewer.com)" : "Radar-DPC – Dipartimento Protezione Civile (CC BY-SA 4.0)") +
+      " · mappa " +
+      (src === "ha"
+        ? "© OpenStreetMap contributors (via Home Assistant)"
+        : src === "terrain"
+          ? "© Esri, Maxar, Earthstar Geographics, GIS User Community"
+          : "© Esri, HERE, Garmin, © OpenStreetMap contributors");
   }
 
   _radarTiles(time) {
@@ -434,13 +510,17 @@ class RadarView {
     const s = 2 ** (v.z - RADAR_ZMAX);
     const size = 256 * s;
     const left = v.left / s, top = v.top / s;
+    const rv = this.source === "rainviewer";
+    const rvPath = rv ? this._rvPaths?.get(time.getTime()) : null;
     const path = dpcPath(time);
     const p = this.product, pl = p.toLowerCase();
     const out = [];
     for (let tx = Math.floor(left / 256); tx <= Math.floor((left + v.w / s) / 256); tx++) {
       for (let ty = Math.floor(top / 256); ty <= Math.floor((top + v.h / s) / 256); ty++) {
         out.push({
-          src: `${DPC_TILES}/${p}/${path}/${RADAR_ZMAX}/${tx}/${ty}/${pl}.webp`,
+          src: rv
+            ? `${this._rvHost}${rvPath}/256/${RADAR_ZMAX}/${tx}/${ty}/${RV_COLOR}/1_1.png`
+            : `${DPC_TILES}/${p}/${path}/${RADAR_ZMAX}/${tx}/${ty}/${pl}.webp`,
           style: `left:${Math.round((tx * 256 - left) * s)}px;top:${Math.round((ty * 256 - top) * s)}px;width:${size + 1}px;height:${size + 1}px`,
         });
       }
@@ -455,9 +535,43 @@ class RadarView {
     this.frames = times.map((t) => {
       const layer = document.createElement("div");
       layer.className = "rframe";
-      layer.innerHTML = this._radarTiles(t)
-        .map((tl) => `<img src="${tl.src}" style="${tl.style}" alt="" onerror="this.style.visibility='hidden'">`)
-        .join("");
+      if (this.source === "rainviewer") {
+        // le tile RainViewer sono già colorate e trasparenti dove non piove
+        layer.innerHTML = this._radarTiles(t)
+          .map((tl) => `<img src="${tl.src}" style="${tl.style}" alt="" onerror="this.style.visibility='hidden'">`)
+          .join("");
+        box.appendChild(layer);
+        return { time: t, layer };
+      }
+      const lut = radarLut(this.product);
+      for (const tl of this._radarTiles(t)) {
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = 256;
+        cv.setAttribute("style", tl.style);
+        layer.appendChild(cv);
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          try {
+            const ctx = cv.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, 256, 256);
+            const px = ctx.getImageData(0, 0, 256, 256);
+            const d = px.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const o = d[i + 3] ? d[i] * 4 : 0; // fuori dall'area radar: trasparente
+              d[i] = lut[o];
+              d[i + 1] = lut[o + 1];
+              d[i + 2] = lut[o + 2];
+              d[i + 3] = lut[o + 3];
+            }
+            ctx.putImageData(px, 0, 0);
+          } catch (e) {
+            cv.style.visibility = "hidden";
+          }
+        };
+        img.onerror = () => (cv.style.visibility = "hidden");
+        img.src = tl.src;
+      }
       box.appendChild(layer);
       return { time: t, layer };
     });
@@ -523,6 +637,16 @@ function prand(seed) {
 
 function heroFx(cond, night) {
   const parts = [];
+  const nClouds = { cloudy: 5, partlycloudy: 3, fog: 2, rainy: 4, pouring: 5, "lightning-rainy": 5, lightning: 4, "snowy-rainy": 4, snowy: 3, windy: 3, "windy-variant": 4 }[cond] || 0;
+  const darkCl = ["rainy", "pouring", "lightning", "lightning-rainy", "snowy-rainy"].includes(cond);
+  for (let i = 0; i < nClouds; i++) {
+    const top = (-12 + prand(i + 1000) * 62).toFixed(1);
+    const w = Math.round(150 + prand(i + 1100) * 140);
+    const dur = Math.round((cond.startsWith("windy") ? 22 : 55) + prand(i + 1200) * 35);
+    const delay = (-prand(i + 1300) * dur).toFixed(1);
+    parts.push(`<i class="cl${darkCl ? " dk" : ""}" style="top:${top}%;width:${w}px;height:${Math.round(w * 0.42)}px;animation-duration:${dur}s;animation-delay:${delay}s"></i>`);
+  }
+  if (cond === "sunny" && !night) parts.push('<i class="glow"></i>');
   const rain = ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(cond);
   const snow = ["snowy", "snowy-rainy"].includes(cond);
   if (rain) {
@@ -614,6 +738,7 @@ class MeteoPiemonteCard extends HTMLElement {
       hours: 24,
       hourly_chart: true,
       animated: true,
+      radar_source: "rainviewer",
       radar_product: "SRI",
       radar_zoom: 8,
       radar_frames: 12,
@@ -1053,10 +1178,10 @@ class MeteoPiemonteCard extends HTMLElement {
                 return `<div class="day dsel${open ? " open" : ""}" data-day="${esc(dkey)}" data-idx="${di}" role="button" tabindex="0" aria-expanded="${open}">
                   <div class="dn">${dayLabel(d.datetime)}</div>
                   <div class="di">${iconSvg(d.condition, false, false)}</div>
-                  <div class="dr">${rain.length ? `<ha-icon icon="mdi:water"></ha-icon>${rain.join(" · ")}` : ""}</div>
-                  <div class="dlo">${fmt(lo, 0)}°</div>
+                                    <div class="dlo">${fmt(lo, 0)}°</div>
                   <div class="bar"><span style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></span></div>
                   <div class="dhi">${fmt(hi, 0)}°</div>
+                  ${rain.length ? `<div class="dr"><ha-icon icon="mdi:water"></ha-icon>${rain.join(" · ")}</div>` : ""}
                 </div>${open ? this._dayDetail(d) : ""}`;
               })
               .join("")}
@@ -1258,6 +1383,7 @@ class MeteoPiemonteCard extends HTMLElement {
       lat,
       lon,
       zoom: Number(this._config.radar_zoom) || 8,
+      source: this._config.radar_source || "rainviewer",
       product: this._config.radar_product || "SRI",
       frames: Number(this._config.radar_frames) || 12,
       height: Number(this._config.radar_height) || 240,
@@ -1458,12 +1584,13 @@ ha-card { overflow:hidden; }
 .hchart .hdot { stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width:1.5; }
 .days { display:flex; flex-direction:column; margin-bottom:8px; }
 .day {
-  display:grid; grid-template-columns: 4.8em 34px minmax(0, 1fr) 2.6em minmax(44px, 1.2fr) 2.6em; align-items:center; gap:6px;
+  display:grid; grid-template-columns: 4.8em 34px 2.6em minmax(44px, 1fr) 2.6em; align-items:center; column-gap:6px; row-gap:0;
   padding:4px 0; color: var(--primary-text-color);
 }
 .dn { font-weight:500; }
 .di { width:32px; height:32px; }
-.dr { font-size:.78em; color:#3b8fe0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* pioggia su una riga sotto il nome del giorno: si legge per intero su PC e telefono */
+.dr { grid-column: 1 / -1; grid-row: 2; font-size:.78em; color:#3b8fe0; white-space:nowrap; margin-top:-2px; }
 .dr ha-icon { --mdc-icon-size:13px; vertical-align:-2px; }
 .dlo { text-align:right; color: var(--secondary-text-color); white-space:nowrap; }
 .dhi { font-weight:600; white-space:nowrap; }
@@ -1533,13 +1660,14 @@ ha-card { overflow:hidden; }
   position:relative; overflow:hidden; border-radius:12px; background:#1f2328;
   isolation:isolate; touch-action:pan-y;
 }
-.rbase img, .rframe img, .rlabels-map img { position:absolute; width:257px; height:257px; max-width:none; user-select:none; pointer-events:none; }
+.rbase img, .rframe canvas, .rframe img, .rlabels-map img { position:absolute; width:257px; height:257px; max-width:none; user-select:none; pointer-events:none; }
 .rlabels-map { position:absolute; inset:0; z-index:1; pointer-events:none; }
 /* mappa OSM di HA resa scura come la mappa integrata di HA */
+.rbase.terrain img { filter: brightness(.6) saturate(.55) contrast(1.05); }
 .rbase.ha img { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9) saturate(.6); }
-.rframe { position:absolute; inset:0; opacity:0; transition: opacity .25s; mix-blend-mode: lighten; filter: saturate(1.5) brightness(1.15); }
+.rframe { position:absolute; inset:0; opacity:0; transition: opacity .25s; }
 .rframe.on { opacity:1; }
-.rframe img { image-rendering:auto; }
+.rframe canvas { image-rendering:auto; }
 .rpin { position:absolute; left:50%; top:50%; width:0; height:0; z-index:2; }
 .rpin span {
   position:absolute; left:-6px; top:-6px; width:12px; height:12px; border-radius:50%;
@@ -1575,7 +1703,7 @@ ha-card { overflow:hidden; }
 .wx .fogl { animation: mp-drift 5s ease-in-out infinite; }
 .wx.still *, .noanim .wx * { animation: none !important; }
 @keyframes mp-spin { to { transform: rotate(360deg); } }
-@keyframes mp-drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+@keyframes mp-drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
 @keyframes mp-drop { 0% { transform: translateY(-6px); opacity:0; } 30% { opacity:1; } 100% { transform: translateY(8px); opacity:0; } }
 @keyframes mp-flake { 0% { transform: translateY(-8px); opacity:0; } 30% { opacity:1; } 100% { transform: translateY(6px); opacity:0; } }
 @keyframes mp-bolt { 0%,100% { opacity:1; } 45% { opacity:.2; } 50% { opacity:1; } 55% { opacity:.3; } }
@@ -1583,15 +1711,13 @@ ha-card { overflow:hidden; }
 .wx .drift { transform-box: fill-box; }
 @media (prefers-reduced-motion: reduce) { .wx * { animation:none !important; } }
 @media (max-width: 420px) {
-  /* sul telefono la colonna della pioggia è nascosta: 5 colonne */
   .day { grid-template-columns: 4.6em 30px 2.5em minmax(40px, 1fr) 2.5em; }
-  .dr { display:none; }
 }
 
 /* sfondo animato */
 .hero { overflow:hidden; }
 .hero > :not(.fx) { position:relative; z-index:1; }
-.fx { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.fx { position:absolute; inset:0; pointer-events:none; overflow:hidden; container-type:inline-size; }
 .fx i { position:absolute; display:block; }
 .fx .drop { top:-30px; width:1.5px; border-radius:1px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.55));
   animation: mp-rain linear infinite; transform: rotate(12deg); }
@@ -1602,6 +1728,16 @@ ha-card { overflow:hidden; }
 .fx .fb1 { top:38%; animation-duration:19s; animation-delay:-6s; }
 .fx .fb2 { top:66%; animation-duration:16s; animation-delay:-11s; }
 .fx .flash { inset:0; background: rgba(255,255,255,.9); opacity:0; animation: mp-flash 7s infinite; }
+.fx .cl { left:0; border-radius:50%; opacity:.75; filter: blur(6px); animation: mp-cloud linear infinite;
+  background:
+    radial-gradient(ellipse 30% 45% at 30% 60%, rgba(255,255,255,.55), transparent 70%),
+    radial-gradient(ellipse 34% 55% at 52% 42%, rgba(255,255,255,.6), transparent 70%),
+    radial-gradient(ellipse 30% 42% at 74% 62%, rgba(255,255,255,.5), transparent 70%); }
+.fx .cl.dk { opacity:.45; filter: blur(7px) brightness(.55); }
+.fx .glow { right:-60px; top:-70px; width:240px; height:240px; border-radius:50%;
+  background: radial-gradient(circle, rgba(255,236,170,.55), rgba(255,210,90,.18) 45%, transparent 70%); animation: mp-glow 6s ease-in-out infinite; }
+@keyframes mp-cloud { from { transform: translateX(-110%); } to { transform: translateX(calc(100cqw + 20%)); } }
+@keyframes mp-glow { 0%,100% { transform: scale(1); opacity:.85; } 50% { transform: scale(1.12); opacity:1; } }
 .fx .star { width:2px; height:2px; border-radius:50%; background:#fff; animation: mp-twinkle 3.5s ease-in-out infinite; }
 .fx .gust { left:-30%; width:30%; height:1.5px; border-radius:2px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); animation: mp-gust 3s linear infinite; }
 @keyframes mp-rain { from { transform: translate(0, 0) rotate(12deg); } to { transform: translate(-60px, 300px) rotate(12deg); } }
@@ -1686,9 +1822,10 @@ class MeteoPiemonteCardEditor extends HTMLElement {
           hours: "Ore da mostrare",
           hourly_chart: "Grafico prossime ore",
           animated: "Animazioni (icone e sfondo)",
-          radar_product: "Prodotto radar",
+          radar_source: "Fonte radar",
+          radar_product: "Prodotto radar (solo Protezione Civile)",
           radar_zoom: "Zoom radar",
-          radar_frames: "Fotogrammi animazione (5 min ciascuno)",
+          radar_frames: "Fotogrammi animazione (RainViewer 10 min, Protezione Civile 5 min)",
           radar_height: "Altezza mappa radar (px)",
           radar_map: "Mappa di base",
         })[s.name] || s.name;
@@ -1733,6 +1870,18 @@ class MeteoPiemonteCardEditor extends HTMLElement {
         ],
       },
       {
+        name: "radar_source",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "rainviewer", label: "RainViewer (ultime 2 ore, aggiornato ogni 10 min)" },
+              { value: "dpc", label: "Protezione Civile – Radar-DPC (più recente, ogni 5 min)" },
+            ],
+          },
+        },
+      },
+      {
         type: "grid",
         name: "",
         schema: [
@@ -1760,6 +1909,7 @@ class MeteoPiemonteCardEditor extends HTMLElement {
             mode: "dropdown",
             options: [
               { value: "auto", label: "Mappa di Home Assistant (OSM, nomi in italiano) – se non disponibile Esri" },
+              { value: "terrain", label: "Terreno (satellite Esri, scurito)" },
               { value: "esri", label: "Esri grigio scuro" },
             ],
           },
@@ -1774,6 +1924,7 @@ class MeteoPiemonteCardEditor extends HTMLElement {
       hours: 24,
       hourly_chart: true,
       animated: true,
+      radar_source: "rainviewer",
       radar_product: "SRI",
       radar_zoom: 8,
       radar_frames: 12,
