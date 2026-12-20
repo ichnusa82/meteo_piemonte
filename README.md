@@ -8,7 +8,7 @@
 <img src="custom_components/meteo_piemonte/brand/icon.png" width="96" align="right" alt="Meteo Piemonte">
 
 **Il meteo del Piemonte in Home Assistant, con i dati ufficiali.**
-Misure reali delle stazioni **Arpa Piemonte**, previsioni del modello italiano **ICON-2I**, **allerte meteo ARPA**, **pioggia in arrivo**, **qualità dell'aria e pollini**, **indice UV**, **zero termico** e **radar della Protezione Civile**, tutto in un'unica integrazione con la sua card.
+Misure reali delle stazioni **Arpa Piemonte**, previsioni del modello italiano **ICON-2I**, **allerte meteo ARPA**, **pioggia in arrivo**, **qualità dell'aria e pollini**, **indice UV**, **zero termico** e **radar animato** (RainViewer o Protezione Civile), tutto in un'unica integrazione con la sua card.
 
 Funziona in tutti i comuni del Piemonte. Non serve nessuna chiave API.
 
@@ -33,8 +33,8 @@ Funziona in tutti i comuni del Piemonte. Non serve nessuna chiave API.
 | 🌼 **Pollini** | graminacee, betulla, ontano, olivo, artemisia e ambrosia, con livello da assenti a molto alti |
 | 🌬️ **Vento e UV** | bussola del vento con scala Beaufort, indice UV con fascia di rischio |
 | 🏔️ **Zero termico e quota neve** | quota dello zero termico e stima della quota neve, utili per valli e montagna |
-| 📡 **Radar** | radar nazionale della Protezione Civile animato, centrato sulla tua località |
-| 🃏 **Card inclusa** | card pronta con editor visuale, sezioni da riordinare e chiudere a tendina, sfondo animato (pioggia, neve, nebbia, temporale, stelle), tema chiaro e scuro |
+| 📡 **Radar** | radar animato centrato sulla tua località: RainViewer oppure Protezione Civile, su mappa di HA, grigio scuro o terreno |
+| 🃏 **Card inclusa** | card pronta con editor visuale, sezioni da riordinare e chiudere a tendina, sfondo animato (nuvole in movimento, pioggia, neve, nebbia, temporale, sole, stelle), tema chiaro e scuro |
 | 🔔 **Blueprint** | notifiche pronte per allerta meteo e pioggia in arrivo |
 
 ## Installazione
@@ -94,7 +94,7 @@ animated: true         # icone e sfondo animati
 
 - **Ordine**: nell'editor visuale trascini le sezioni nella lista "Sezioni e ordine"; se ne togli una non viene mostrata.
 - **Dettaglio del giorno**: in "Prossimi giorni" tocca un giorno per aprire il grafico a fasce di 3 ore, con vento massimo, raffiche e UV; toccalo di nuovo per chiuderlo.
-- **Sfondo animato**: pioggia, neve, nebbia, lampi, vento o stelle nell'intestazione, secondo il tempo attuale. Si spegne con `animated: false` e rispetta l'impostazione "riduci animazioni" del dispositivo.
+- **Sfondo animato**: nuvole che scorrono, pioggia, neve, nebbia, lampi, vento, alone del sole o stelle nell'intestazione, secondo il tempo attuale. Si spegne con `animated: false` e rispetta l'impostazione "riduci animazioni" del dispositivo.
 - **Grafico prossime ore**: linea della temperatura e barre della pioggia, che scorrono insieme alle icone. Con `hourly_chart: false` torni alla vista classica.
 - **Tendine**: tocca il titolo di una sezione per chiuderla o riaprirla. La card ricorda la scelta in quel browser.
 - Toccando un riquadro della stazione si apre il dettaglio del sensore.
@@ -103,17 +103,21 @@ animated: true         # icone e sfondo animati
 
 ### Radar
 
-Radar meteo nazionale della **Protezione Civile** (Radar-DPC), animato sull'ultima ora, con play/pausa e collegamento alla web app ufficiale.
+Radar animato con play/pausa, barra per scorrere i fotogrammi e collegamento al sito della fonte. Le fonti sono due e si scelgono nell'editor in **"Fonte radar"**:
+
+- **RainViewer** (predefinita): ultime 2 ore, un fotogramma ogni 10 minuti. Uso gratuito solo personale; zoom massimo 7, quindi a zoom più alti l'immagine è un po' sfumata.
+- **Protezione Civile** (Radar-DPC): un fotogramma ogni 5 minuti, dati con circa 10–15 minuti di ritardo. Prodotti SRI (intensità della pioggia al suolo) o VMI (riflettività massima).
 
 ```yaml
-radar_product: SRI     # SRI = intensità pioggia al suolo · VMI = riflettività massima
-radar_zoom: 8          # 7–10
-radar_frames: 12       # fotogrammi da 5 minuti (12 = ultima ora)
-radar_height: 240      # px
-radar_map: auto        # auto = mappa di Home Assistant · esri
+radar_source: rainviewer   # rainviewer · dpc
+radar_product: SRI         # solo dpc: SRI = intensità pioggia al suolo · VMI = riflettività massima
+radar_zoom: 8              # 7–10
+radar_frames: 12           # fotogrammi (RainViewer 10 min, Protezione Civile 5 min)
+radar_height: 240          # px
+radar_map: auto            # auto = mappa di Home Assistant · terrain = terreno · esri = grigio scuro
 ```
 
-Con Home Assistant 2026.9 o più recente la mappa sotto il radar è quella di HA; altrimenti viene usata la mappa Esri grigio scuro. I dati radar arrivano con circa 10–15 minuti di ritardo.
+**Mappa di base**: con `auto` e Home Assistant 2026.9 o più recente è la mappa di HA, altrimenti la mappa Esri grigio scuro. Con `terrain` è l'immagine satellitare scurita, con rilievi, laghi, confini e nomi delle località.
 
 ## Entità create
 
@@ -185,12 +189,12 @@ Due blueprint pronti, da importare con un clic:
 - Fonte: Arpa Piemonte - [www.arpa.piemonte.it](https://www.arpa.piemonte.it): stazioni e bollettino di allerta (CC BY 4.0, [note legali](https://www.arpa.piemonte.it/note-legali))
 - [Open-Meteo](https://open-meteo.com) (CC BY 4.0, uso non commerciale gratuito) con il modello ICON-2I di ItaliaMeteo-ARPAE
 - CAMS European Air Quality Forecast (Copernicus): qualità dell'aria e pollini
-- Radar-DPC, Dipartimento della Protezione Civile ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it))
-- Mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors tramite Home Assistant, oppure Esri Dark Gray Canvas
+- Radar: [RainViewer](https://www.rainviewer.com) (uso personale) oppure Radar-DPC, Dipartimento della Protezione Civile ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it))
+- Mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors tramite Home Assistant, Esri Dark Gray Canvas oppure Esri World Imagery (© Esri, Maxar, Earthstar Geographics)
 
 ## Note legali
 
-Questa integrazione **non è ufficiale**: non è realizzata, approvata o sostenuta da Arpa Piemonte, ItaliaMeteo-ARPAE, Open-Meteo, Copernicus o dal Dipartimento della Protezione Civile.
+Questa integrazione **non è ufficiale**: non è realizzata, approvata o sostenuta da Arpa Piemonte, ItaliaMeteo-ARPAE, Open-Meteo, Copernicus, RainViewer, Esri o dal Dipartimento della Protezione Civile.
 
 Fonte: Arpa Piemonte - [www.arpa.piemonte.it](https://www.arpa.piemonte.it) (licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it)). I dati delle stazioni sono mostrati come pubblicati da ARPA. L'integrazione li **elabora**: li unisce alle previsioni del modello, ne ricava le condizioni attuali e i testi descrittivi, e indica il livello di allerta più alto della zona. Queste elaborazioni sono dell'autore, non di ARPA.
 
