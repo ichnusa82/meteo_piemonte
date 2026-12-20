@@ -20,6 +20,12 @@ Funziona in tutti i comuni del Piemonte. Non serve nessuna chiave API.
   <img src="assets/card-scura.png" width="380" alt="Card Meteo Piemonte - tema scuro, cielo sereno">
 </p>
 
+<p align="center">
+  <img src="assets/card-radar.png" width="380" alt="Radar RainViewer su mappa terreno, intestazione animata - tema chiaro">
+  &nbsp;
+  <img src="assets/card-radar-scura.png" width="380" alt="Radar RainViewer su mappa terreno - tema scuro">
+</p>
+
 ## Cosa fa
 
 | | |
