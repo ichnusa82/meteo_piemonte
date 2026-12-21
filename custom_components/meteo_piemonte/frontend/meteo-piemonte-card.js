@@ -4,7 +4,7 @@
  *   type: custom:meteo-piemonte-card
  *   entity: weather.meteo_piemonte
  */
-const CARD_VERSION = "1.9.4";
+const CARD_VERSION = "1.9.5";
 
 const COND_IT = {
   "clear-night": "Sereno",
@@ -29,11 +29,11 @@ const BG = {
   "clear-night": ["#0f2027", "#2c5364"],
   partlycloudy: ["#4b79a1", "#7fa7c9"],
   "partlycloudy-night": ["#141e30", "#35577d"],
-  cloudy: ["#5c6b80", "#9aa8ba"],
-  fog: ["#7a8794", "#b8c3cc"],
+  cloudy: ["#55647a", "#8593a6"],
+  fog: ["#5c6875", "#8d99a4"],
   rainy: ["#34495e", "#5d7a94"],
   pouring: ["#232f3e", "#46586c"],
-  snowy: ["#6f8db5", "#b7cde6"],
+  snowy: ["#5a78a0", "#92abc8"],
   "snowy-rainy": ["#4f6782", "#91a8c2"],
   lightning: ["#232526", "#4b4f57"],
   "lightning-rainy": ["#1c1f26", "#414652"],
@@ -1519,7 +1519,7 @@ ha-card { overflow:hidden; }
 .hero {
   position:relative; padding:18px 18px 14px; color:#fff;
   background: linear-gradient(160deg, var(--c1), var(--c2));
-  text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  text-shadow: 0 1px 3px rgba(0,0,0,.45);
 }
 .hero-top { display:flex; justify-content:space-between; align-items:flex-start; }
 .name { font-size:1.15em; font-weight:600; letter-spacing:.2px; }
@@ -1534,7 +1534,8 @@ ha-card { overflow:hidden; }
 .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
 .chip {
   display:flex; align-items:center; gap:5px; padding:4px 10px 4px 7px; border-radius:999px;
-  background: rgba(255,255,255,.18); backdrop-filter: blur(4px); font-size:.85em; white-space:nowrap;
+  /* pillole scure semitrasparenti: il testo bianco si legge anche con sfondi chiari (nebbia, neve) */
+  background: rgba(0,0,0,.24); backdrop-filter: blur(4px); font-size:.85em; white-space:nowrap;
 }
 .chip ha-icon { --mdc-icon-size:16px; transition: transform .6s; }
 .section { padding:12px 16px 4px; }
@@ -1723,7 +1724,7 @@ ha-card { overflow:hidden; }
   animation: mp-rain linear infinite; transform: rotate(12deg); }
 .fx .flake { top:-10px; border-radius:50%; background: rgba(255,255,255,.85); animation: mp-snow linear infinite; }
 .fx .fogband { left:-40%; width:180%; height:38%; border-radius:50%;
-  background: radial-gradient(ellipse at center, rgba(255,255,255,.32), rgba(255,255,255,0) 70%); animation: mp-fog ease-in-out infinite alternate; }
+  background: radial-gradient(ellipse at center, rgba(255,255,255,.24), rgba(255,255,255,0) 70%); animation: mp-fog ease-in-out infinite alternate; }
 .fx .fb0 { top:8%; animation-duration:14s; }
 .fx .fb1 { top:38%; animation-duration:19s; animation-delay:-6s; }
 .fx .fb2 { top:66%; animation-duration:16s; animation-delay:-11s; }
