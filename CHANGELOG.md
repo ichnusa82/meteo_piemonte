@@ -1,5 +1,8 @@
 # Registro delle versioni
 
+## 1.9.5
+- Card, intestazione: i dati (umidità, vento, raffiche, pressione, nuvolosità, pioggia) ora si leggono anche con nebbia, neve e cielo nuvoloso. Pillole scure semitrasparenti, ombra del testo più marcata e sfondi chiari un po' più scuri.
+
 ## 1.9.4
 - Card, intestazione animata: nuvole che scorrono lentamente sullo sfondo con cielo nuvoloso, poco nuvoloso, pioggia, neve, temporali, nebbia e vento (più scure quando piove); alone luminoso che pulsa con il sole.
 - Card: le nuvole dell'icona ora ondeggiano davvero (prima l'animazione le spostava fuori posizione e restavano quasi ferme).
